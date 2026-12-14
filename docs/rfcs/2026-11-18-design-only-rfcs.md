@@ -7,151 +7,141 @@ created: "2026-11-18"
 drop_reason: ~
 ---
 
-## Our RFCs are doing two jobs
+## Summary
+
+RFCs here are asked to explain a design to people and to give agents a step-by-step implementation spec, and the second job has crowded out the first. This RFC proposes that an RFC holds only the design, written as a narrative a person can follow. The implementation plan is written separately, by superpowers' `writing-plans`, when someone starts building. Once the developer approves that plan, agents work on their own until a pull request is open, including bringing the guide up to date. The price is a new dependency on superpowers and less review of the plan itself.
+
+## Why
+
+### One document, two jobs
 
 We write an RFC to think a change through before building it, and to leave a record of why we built it that way. Both of those are for people. But our process also asks the RFC to be "[the implementation spec that agents follow][r1:L14]" [[1](#ref-1)], with [a table of every file to touch][r1:L112-L119] [[1](#ref-1)] and [the exact code for each step][r19:L88-L90] [[19](#ref-19)]. That second job has taken over the document. [The median RFC in this repository runs to 9,013 words][r2] [[2](#ref-2)], and a file table or a block of finished code is little help to someone deciding whether the idea is any good.
 
+### Plans that age while they wait
+
 The length is not the only cost. Code written into an RFC starts going stale the day it is approved, because the repository keeps moving while the RFC waits its turn. [Three RFCs approved in May 2026 are still unimplemented][r2] [[2](#ref-2)], and whoever picks them up will have to check every step against code that has since changed.
 
-So this RFC proposes splitting the two jobs. The RFC keeps the design: the problem, what we weighed, what we chose and why. The implementation plan becomes a separate document, written against the current code at the moment someone starts building.
+### Work that stops to wait for someone
 
-## What an RFC becomes
+The author would rather review a finished pull request than approve steps inside a session, so agents should be able to get from an approved plan to an open pull request without help. Documentation is where that breaks down today. Claude isn't allowed to start `/docs-review`; [only the user can][r3:L5], and [it stops for approval before changing anything][r3:L136-L142] [[3](#ref-3)]. Because people forget, we built [hooks whose whole purpose is to remind Claude to remind the user][r5:L39] [[5](#ref-5)]. An unattended run would reach that point and wait.
 
-An RFC becomes an explanation written for a person who wasn't in the room. It opens with the problem, brings in the context that reader needs, and then follows the reasoning: what we considered, what pushed us one way or the other, and where that leaves the design. Each part should set up the next, so that by the time a choice appears the reader already knows what it is answering.
+## Proposed solution
 
-That rules out a fixed outline. The first draft of this RFC had one, with Problem, Trade-offs, Design and Security sections, and it shows what goes wrong. Every fact was in there, but as bullet points under headings, and the reader had to work out how they connected. The author now chooses headings to suit the story. Lists are still welcome for things that really are lists, such as acceptance criteria, but the argument itself is made in prose.
+### What an RFC becomes
 
-The RFC still has to be fair. It sets out what we gain and lose by making the change, and what we gain and lose by leaving things alone, and it stops short of recommending either, because approving it is the reader's decision. It also has to be finished: a question that is still open when the RFC is presented is a decision the reader was never shown.
+An RFC becomes an explanation written for a person who wasn't in the room. Each part sets up the next, so that by the time a choice appears the reader already knows what it is answering. The argument is made in prose, and lists are kept for things that really are lists.
 
-A few things stay in fixed places because people and tools go looking for them. Acceptance criteria follow the narrative, so that the plan and the pull request can be checked against something testable. Where exact wording or formats matter, a Contracts section pins them, kept apart so they don't interrupt the explanation. Then comes a decision log, recording every choice made during writing, who made it and what the alternatives were. The narrative explains the decisions that shaped the design, and the log catches the rest. References come last. A claim about code or documentation links straight to the lines that support it, so a sceptical reader is one click from the evidence.
+Every RFC has the same main headings, so a reader always knows where to look:
 
-An RFC should be as short as it can be while still explaining itself, and there is no word limit. The first draft of this one had a limit of 2,000 words, and met it by squeezing the explanation into fragments. When an RFC grows long, the useful question is whether it is really several RFCs, or whether some of its detail belongs in the plan. If so, the drafting agent recommends the split and the author decides. If not, the RFC takes the space it needs. To check that the explanation works, one of the reviewers reads the draft cold and retells the problem, the choice and the reasons for it. Whatever the reviewer can't retell, the author rewrites.
+- **Summary** says what is proposed and why, in a paragraph.
+- **Why** explains the problem and the context needed to understand it.
+- **Proposed solution** covers everything about how the change will work and how we mean to build it, including what it costs and, briefly, what we considered and turned down.
+- **Open questions** lists what is still undecided.
+- **Acceptance criteria** say how we will know that the problem in Why has actually been solved.
+- **Decision log** records every choice made while writing, who made it and what the alternatives were.
 
-RFCs already written stay as they are. They are records, and rewriting two dozen of them would help nobody.
+References follow at the end. Why and Proposed solution carry subheadings chosen to suit the story, and that is where the narrative lives. If the change touches authentication, secrets, permissions, user data or outside services, one of the solution's subheadings is Security, which [our security reviewer looks for][r23:L80] [[23](#ref-23)].
 
-## Settling questions while writing
+Contracts belong in the solution too, at the point where they matter. By a contract we mean something that shapes the architecture or how parts interact, such as a file format two tools share, or a promise one component makes to another. The RFC defines those, with code where only code is precise enough. It leaves the list of files and the order of the steps to the plan.
 
-Our agents draft most RFCs, and an agent that meets an open question can guess, leave it in the document, or ask. We want it to ask, but only when the answer would change what gets built and nothing in the request, the code or an earlier decision settles it. There is a practical snag: [an agent working on someone else's behalf can't put a question to the user][r21#available-tools] [[21](#ref-21)]. The drafting agent therefore marks the spot in the log and hands the question back to `/rfc-new`, which asks the user and then [resumes the same agent with the answer][r21#resume-subagents] [[21](#ref-21)]. The draft isn't reviewed until no marks remain.
+An RFC should be as short as it can be while still explaining itself, and there is no word limit. When one grows long, the useful question is whether it is really several RFCs, or whether some of its detail belongs in the plan. If so, the drafting agent recommends the split and the author decides. If not, the RFC takes the space it needs. To check that the explanation works, one of the reviewers reads the draft cold and retells the problem, the choice and the reasons for it. Whatever the reviewer can't retell, the author rewrites.
 
-Reviewers need to change along with the document. Our code reviewer currently looks for [gaps that "the implementor will have to invent"][r22:L60] [[22](#ref-22)], and left alone it would ask for the implementation plan to be put back. Reviewers will judge the design instead: whether a decision is missing, or a promise to other code is left vague.
+The RFC also has to be fair and checkable. It sets out what we gain and lose by making the change, and by leaving things alone, and it stops short of telling the reader to approve it. A claim about code or documentation links straight to the lines that support it, pinned to a commit so they can't shift, and each numbered marker leads to an entry in References. A claim nobody could verify [says so where it is made][r16:L170-L177] [[16](#ref-16)], and if the argument leans on it, it counts among the costs.
 
-## From approval to a pull request
+These rules live in one place, the `rfc-process` skill. The drafting agent's [own copy of the section list][r16:L50-L59] [[16](#ref-16)] goes, and [the template in `/rfc-new`][r19:L64-L108] [[19](#ref-19)] shrinks to the frontmatter and the headings. RFCs already written stay as they are, since they are records. The tools recognise a new one by its Decision log, a heading [none of the older 24 has][r17] [[17](#ref-17)], and `/rfc-approve` can go on [showing the Summary][r18:L55] [[18](#ref-18)] for both kinds. When an RFC is amended, its text is rewritten so that it still reads as one piece, and the log keeps the history: entries are dated and numbered, and a reversal is a new entry that names the one it replaces.
 
-Once the RFC stops carrying the plan, something else has to produce it. We could write our own planning step, but superpowers, a plugin in Anthropic's official marketplace, already has a good one. Its `writing-plans` skill turns a design into small tasks, and its companion skills carry them out and keep a record of what was done. We considered using it only where it happens to be installed, with Claude Code's plan mode as the fallback. That would leave us supporting two kinds of plan, so superpowers becomes a dependency of bytewyrd.
+### Settling questions while writing
 
-`/rfc-implement` will ask `writing-plans` for a plan and save it beside the RFC, as `docs/rfcs/<rfc-id>.plan.md`. The developer reads and approves that plan before any code is written. This is the one approval that happens inside the session. From there the agents work on their own until a pull request is open, because the pull request is where the author would rather review: the code, the plan and any rulings made along the way are all in front of them at once.
+Our agents draft most RFCs, and an agent that meets an open question can guess, or it can ask. We want it to ask, but only when the answer would change what gets built and nothing in the request, the code or an earlier decision settles it. There is a practical snag: [an agent working on someone else's behalf can't put a question to the user][r21#available-tools] [[21](#ref-21)]. So the drafting agent writes the question under Open questions, with the options and what each would mean, and hands back to `/rfc-new`. That skill asks the user, [up to four questions at a time][r20#limitations] [[20](#ref-20)], and [resumes the same agent with the answers][r21#resume-subagents] [[21](#ref-21)]. An answered question leaves the section and becomes a decision in the log. Later review passes that raise new questions go round the same loop.
 
-That freedom needs an edge. The RFC fixes the scope, the contracts and the logged decisions, and the plan settles everything below that. If the work turns out to contradict the RFC, the agents stop. The RFC is amended and approved again, and the plan is revised to match. Without this rule, either approval would mean little, or every code-level choice would need a new one.
+A question the user isn't ready to answer stays in the section, where every reader can see it. The RFC can be presented and discussed like that, but not approved: `/rfc-approve` stops while a question remains, because building on an open question means someone else answers it by accident.
 
-superpowers normally ends a run by [asking the developer what to do with the branch][r45:L78-L82] [[45](#ref-45)], and [one of the answers merges it locally and deletes the worktree][r45:L159-L174] [[45](#ref-45)]. Neither suits a run that is meant to end in a pull request. We stop superpowers just before that step, and `/rfc-implement` finishes the job: it saves the rulings into the plan file, brings the guide up to date, pushes and opens the pull request.
+Reviewers need to change along with the document. Our code reviewer currently looks for [gaps that "the implementor will have to invent"][r22:L60] [[22](#ref-22)], and left alone it would ask for the implementation plan to be put back. Reviewers will judge the design instead: whether a decision is missing, or a contract is left vague.
 
-## Keeping the guide up to date
+### From approval to a pull request
 
-Updating the guide is part of that finish, and today it can't be. Claude isn't allowed to start `/docs-review`; [only the user can][r3:L5], and [it stops for approval before changing anything][r3:L136-L142] [[3](#ref-3)]. Because people forget, we built [hooks whose whole purpose is to remind Claude to remind the user][r5:L39] [[5](#ref-5)]. An unattended run would reach that point and wait.
+Once the RFC stops carrying the plan, something else has to produce it. superpowers, a plugin in Anthropic's official marketplace, already does this well. Its `writing-plans` skill turns a design into small tasks, and its companion skills carry them out and keep a record of what was done. bytewyrd will depend on it, which [our marketplace already permits][r39:L7] [[39](#ref-39)].
 
-We would let Claude run the review itself, at the end of `/rfc-implement` and before any other finished change is ready to merge. The approval step goes, and so do the reminders. In exchange, each fix is its own commit, so a bad one is easy to spot in the pull request and easy to revert. The review runs only in repositories that keep a guide in `docs/guide/`, and edits nothing outside it. If it finds that a whole page is missing, it says so in the pull request and leaves the writing to a person, since a new page deserves more thought than a side effect.
+`/rfc-implement` starts from an approved RFC with no [unanswered `FEEDBACK:` comment][r15:L3-L5] [[15](#ref-15)] in it, which [replaces today's scan for placeholders][r24:L45-L47] [[24](#ref-24)], and asks `writing-plans` for a plan [with the RFC as its spec][r25:L67-L68] [[25](#ref-25)]. The plan is saved beside the RFC as `docs/rfcs/<rfc-id>.plan.md`, and a later pull request for the same RFC gets `<rfc-id>.<n>.plan.md`. That name is a contract between our tools. Anything ending in `.plan.md` is a plan, so [the code that finds RFCs][r30:L30-L61] [[30](#ref-30)] and [the code that lists them][r31:L27-L33] [[31](#ref-31)] pass over it.
 
-## What it costs
+The developer reads and approves the plan before any code is written, and chooses whether separate agents carry it out or the current session does. This is the one approval that happens inside the session. From there the agents work on their own until a pull request is open. When separate agents do the work, superpowers picks their models: [cheaper ones for mechanical tasks][r26:L144] and [the most capable for the final review][r26:L148-L150] [[26](#ref-26)]. Our own `feature-engineer` agent [no longer implements RFCs][r28:L71] [[28](#ref-28)].
 
-The largest cost is the dependency. [Everyone who enables bytewyrd gets superpowers too][r8#dependencies] [[8](#ref-8)], and superpowers [loads its own instructions into every session][r9:L49] [[9](#ref-9)]. Those instructions are forceful. They tell Claude to reach for a skill if there is "[even a 1% chance][r11:L11]" it applies, and to [brainstorm before designing][r11:L30], which competes directly with our RFC process. They do [give way to the user's own instructions][r11:L65] [[11](#ref-11)], so we add a line to the `CLAUDE.md` we seed, saying that design starts with an RFC and that superpowers keeps its other documents outside the repository. Their wording can also change without us, whenever [the marketplace moves to a newer commit][r12:L3827-L3837] [[12](#ref-12)].
+That freedom needs an edge. The RFC fixes the scope, the contracts and the logged decisions, and the plan settles everything below that. If the work turns out to contradict the RFC, the agents stop. The RFC goes back to Draft, is amended and approved again, and the plan is revised to match. Without this rule, either approval would mean little, or every code-level choice would need a new one.
+
+The agents learn these rules from the plan itself. A plan has a Global Constraints section [that binds every task][r25:L70-L75] [[25](#ref-25)], and [unlike the conversation, a file survives when the session's context is compacted][r27:L115-L119] [[27](#ref-27)]. `/rfc-implement` puts the RFC's contracts there, along with four instructions: [stay in this checkout][r29:L33-L45] [[29](#ref-29)], stop if the work would contradict the RFC, stop before the first task if the existing tests already fail, and end after the final review.
+
+That last instruction is there because superpowers normally closes a run by [asking the developer what to do with the branch][r45:L78-L82] [[45](#ref-45)], and [one of the answers merges it locally and deletes the worktree][r45:L159-L174] [[45](#ref-45)]. Neither suits a run that is meant to end in a pull request. Instead `/rfc-implement` finishes the job. It saves the rulings made along the way into the plan file, brings the guide up to date, pushes, and opens the pull request, whose description lists those rulings and anything left unresolved. The code, the plan and the judgement calls are then in front of the reviewer together.
+
+### Keeping the guide up to date
+
+Claude will be able to run `/docs-review` itself, at the end of `/rfc-implement` and before any other finished change is ready to merge. The approval step goes, and so do [the reminder hooks][r4:L3-L27] [[4](#ref-4)]. `/rfc-implement` calls it directly. For other changes, a new rule in the conventions bytewyrd adds to every session does the prompting:
+
+```text
+6. Docs: in repositories whose docs/guide/ holds Markdown pages, run the docs-review skill on the branch's changes once a change is implemented, before its pull request is ready to merge.
+```
+
+With no approval step, the protection comes from limits on what a run can do. It happens only in repositories that keep a guide in `docs/guide/`, looks only at what the branch changed, and edits nothing outside the guide. [Each fix is its own commit][r3:L155] [[3](#ref-3)], so a bad one is easy to spot and easy to revert. If a whole page is missing, the pull request says so and the writing is left to a person, since a new page deserves more thought than a side effect. Neither this skill nor `/rfc-implement` works on the default branch; both stop and give the command for creating a worktree.
+
+`/docs-review` and `/refactor` also accept an RFC as their scope, and today [both][r3:L82] [[3](#ref-3)] [read its file table][r37:L78] [[37](#ref-37)]. For a new RFC they take the files from its plans, or work from the proposed solution if there is no plan yet.
+
+### Living with superpowers
+
+[Everyone who enables bytewyrd gets superpowers too][r8#dependencies] [[8](#ref-8)], and superpowers [loads its own instructions into every session][r9:L49] [[9](#ref-9)]. Those instructions are forceful. They tell Claude to reach for a skill if there is "[even a 1% chance][r11:L11]" it applies, and to [brainstorm before designing][r11:L30], which competes directly with our RFC process. They do [give way to the user's own instructions][r11:L65] [[11](#ref-11)], so we settle the conflict in two places. The design rule that bytewyrd adds to every session becomes:
+
+```text
+3. Design: repositories with a docs/rfcs/ directory use RFCs, not superpowers' brainstorming, for changes that need design (rfc-new skill), and implement an approved RFC with the rfc-implement skill, which plans with writing-plans (process in the rfc-process skill).
+```
+
+The `CLAUDE.md` we seed, and this repository's own, also gain a line. superpowers writes its documents [inside the repository][r25:L16-L17] [[25](#ref-25)] [unless the user prefers somewhere else][r40:L245-L248] [[40](#ref-40)], and we want `docs/` to hold only RFCs and their plans:
+
+```text
+- superpowers keeps its own specs and plans in ~/.claude/superpowers/<project>/, <project> being the repository root's absolute path with each character other than a letter or digit turned into -; docs/ holds only RFCs and their plans. With docs/rfcs/, start design with /bytewyrd:rfc-new, not superpowers' brainstorming.
+```
+
+Adopters whose personal instructions already say where plans go, or forbid `writing-plans`, will need to change them first, and the guide's upgrade note will tell them so.
+
+### What it costs
+
+The dependency is the largest cost. Beyond the instructions it adds to every session, [its wording can change without us][r12:L3827-L3837] [[12](#ref-12)], whenever the marketplace moves to a newer commit.
 
 We also give up some checking. Today [five reviewers][r14:L58-L60] [[14](#ref-14)] read the implementation steps as part of the RFC. In the new arrangement only the developer reads the plan, and documentation fixes reach the pull request without anyone having approved them. Then there is the migration itself, which touches the process document, most of the RFC skills, several agents, the hooks and [ten pages of the guide][r13] [[13](#ref-13)], and leaves two styles of RFC side by side in one folder.
 
-Leaving things alone avoids all of that. There would be no new dependency and nothing to migrate, plans would keep their five reviewers, and documentation edits would still be approved first. RFCs would also stay long, plans would keep aging while they wait, and documentation would still depend on someone remembering a reminder.
+If we change our minds, reverting the pull request restores most of the old behaviour. It doesn't uninstall superpowers, which adopters who don't want it [have to remove by hand][r42#plugin-prune] [[42](#ref-42)], and any plans already written would need to move out of `docs/rfcs/`, where the old tools would mistake them for RFCs.
 
-## Security
+### Security
 
 Depending on superpowers means running someone else's code on every adopter's machine. It [runs a hook at the start of each session][r10:L3-L9] [[10](#ref-10)], [outside the sandbox, as all hooks do][r5:L42] [[5](#ref-5)], and [helper scripts while a plan is being carried out][r27:L173-L175] [[27](#ref-27)]. What limits the exposure is that [the official marketplace pins it to a single commit][r12:L3827-L3837] [[12](#ref-12)], so a change upstream doesn't reach anyone until that pin moves.
 
 Letting Claude edit documentation unprompted also reverses a precaution we took recently, when [we stopped it from starting `/docs-review` on its own][r44:L47] [[44](#ref-44)]. The protection now comes from keeping the edits inside `docs/guide/` and from review of the pull request. Nothing here touches secrets, permissions or user data.
 
-## How it fits with the work around it
+### What we considered instead
 
-[Other planned RFCs][r6] [[6](#ref-6)] will revise the RFC lifecycle and how reviewers are organised, so this one leaves both alone. It does go first, so that they can be written in the new form. It also makes one approved RFC unnecessary: the rule about work that contradicts an RFC covers what [`2026-05-12-post-approval-discretionary-revisions`][r2:post-approval] [[2](#ref-2)] set out to solve, so the author will [drop it][r7:L39], [naming this RFC as the reason][r7:L57-L60] [[7](#ref-7)], once this one is built.
+**Leaving things alone** would mean no new dependency and nothing to migrate. Plans would keep their five reviewers, and documentation edits would still be approved first. RFCs would also stay long, plans would keep aging while they wait, and documentation would still depend on someone remembering a reminder.
 
-If we change our minds, reverting the pull request restores most of the old behaviour. It doesn't uninstall superpowers, which adopters who don't want it [have to remove by hand][r42#plugin-prune] [[42](#ref-42)], and any plans already written would need to move out of `docs/rfcs/`, where the old tools would mistake them for RFCs.
+**Using superpowers only where it is installed**, with Claude Code's plan mode as the fallback, avoids forcing it on anyone. It would leave us supporting two kinds of plan.
+
+**Writing our own planning step** avoids the dependency altogether, but we would be building and maintaining something that already exists.
+
+**Keeping the plan inside the RFC and only shortening it** would help the reader a little. The plan would still be written long before the code it describes.
+
+### How it fits with the work around it
+
+[Other planned RFCs][r6] [[6](#ref-6)] will revise the RFC lifecycle and how reviewers are organised, so this one leaves both alone. It goes first so that they can be written in the new form. It also makes one approved RFC unnecessary. The rule about work that contradicts an RFC covers what [`2026-05-12-post-approval-discretionary-revisions`][r2:post-approval] [[2](#ref-2)] set out to solve, so the author will [drop it][r7:L39], [naming this RFC as the reason][r7:L57-L60] [[7](#ref-7)], once this one is built.
+
+## Open questions
+
+None.
 
 ## Acceptance criteria
 
-1. `/rfc-new` presents a Draft whose narrative opens with the problem and leaves no question open, and whose claims link to their pinned lines and References entry.
-2. A reviewer given only the RFC can state the problem, the choice and the main reasons for it; `/rfc-new` has the author fix whatever the reviewer couldn't.
-3. Open questions reach the user through AskUserQuestion before the Draft is presented, and the answers are logged as user decisions.
-4. `/rfc-implement` writes `docs/rfcs/<rfc-id>.plan.md` and, once it's approved, opens a PR without another prompt unless a safety stop or the boundary halts it.
-5. The RFC tools and the frontmatter test skip `.plan.md` files; the frontmatter helpers reject them.
-6. `/docs-review` and `/refactor` scope a new-format RFC's identifier to its plans' files, or to its narrative and contracts before there is a plan.
-7. Claude starts `/docs-review` at the end of `/rfc-implement` where `docs/guide/` holds Markdown, and not elsewhere; it commits each finding separately, unprompted, and lists missing pages instead of creating them.
-8. `hooks/hooks.json` has no docs reminder; `tests/py/test_hooks.py` passes with rules 3 and 6.
-9. `.claude-plugin/plugin.json` lists `superpowers@claude-plugins-official`, and [the install-check CI job's install into a clean HOME][r41:L414-L422] also installs superpowers, with no plugin errors [[41](#ref-41)].
-10. For an old-format RFC, `/rfc-approve` shows its `## Summary`, and RFC-identifier scopes use its file table.
-11. The open-question helper reports such a line in the Decision log and ignores the same text in prose or code fences.
-12. The seeded `CLAUDE.md` template and this repository's `CLAUDE.md` carry the superpowers line, and a `writing-plans` run for work that isn't an RFC saves under `~/.claude/superpowers/<project>/`.
-
-## Contracts
-
-This section fixes the wording and behaviour the implementation has to match exactly. The narrative above gives the reasons, so there's no need to read it to follow or judge the proposal.
-
-### The document
-
-- The fixed headings, in order after the narrative, are `## Acceptance criteria`, `## Contracts` (only when exact wording or formats matter), `## Decision log` and `## References`. A `## Security` heading appears in the narrative whenever the change touches authentication, secrets, permissions, user data or external integrations.
-- No skill, helper or check enforces a length. When a draft runs long, `rfc-architect` proposes how it could be split into separate RFCs, and `/rfc-new` puts that to the user as a question.
-- Code appears only to pin a contract. File lists and steps belong to the plan. Rollback is described when a revert wouldn't undo the change.
-- An RFC with a `## Summary` heading is in the old format, as [all 24 today are][r17] [[17](#ref-17)], and format checks skip it. `/rfc-approve` shows a new RFC's opening paragraph, or [an old one's `## Summary`][r18:L55] [[18](#ref-18)].
-- When an RFC is amended, its narrative is rewritten to read as one piece, and the log records what changed. Entries sit under their date, keep their numbers, and take this form. A reversal is a new entry naming what it supersedes:
-
-  ```markdown
-  ### YYYY-MM-DD
-  **Dn. <the decision>** (user | agent)
-  Alternatives: <option>; <option>. Why: <one to three sentences>.
-  ```
-
-- An open question is the line `<!-- OPEN Qn -->` under its log entry. A helper reports such lines in the Decision log, outside code fences, [anchored at line starts like `rfc-feedback-list`'s `FEEDBACK:` match][r15:L3-L5] [[15](#ref-15)].
-- The words stating a claim link to the lines behind it, and its `[[n](#ref-n)]` marker links to References entry n, opened by `<a name="ref-n"></a>`. Each entry links its source after a label (`verified:`, `measured:`, `GitHub:`, `Exa:`, `Context7:`). GitHub files are pinned to the full commit SHA, with `#L<a>-L<b>` per range, after `?plain=1` in Markdown. Docs pages link to a section's anchor, and measurements give their inputs and command. `[UNVERIFIED — what was tried]` [stays inline and unnumbered][r16:L170-L177] [[16](#ref-16)], and one the argument rests on is named among the costs.
-- The `rfc-process` skill's process document is the only statement of these rules. `rfc-architect` drops [its own section list][r16:L50-L59] and [citation format][r16:L154-L166] [[16](#ref-16)], and [`/rfc-new`'s template][r19:L64-L108] [[19](#ref-19)] keeps only the frontmatter and the fixed headings.
-
-### Writing and review
-
-- `/rfc-new` [asks up to four questions per AskUserQuestion call][r20#limitations] [[20](#ref-20)], each with two to four options, their trade-offs and a suggested answer. A `/rfc-read-feedback` or `/rfc-consensus-review` pass that leaves an open question runs the same loop, and logs the user's rulings on design findings.
-- `security-engineer` [looks for a Security section][r23:L80] [[23](#ref-23)].
-
-### Implementing
-
-- `/rfc-implement` starts only from an Approved RFC with no open-question line or `FEEDBACK:` marker, [in place of the placeholder scan][r24:L45-L47] [[24](#ref-24)]. The marker check absorbs [the cleanup PR's `/rfc-implement` markers item][r6] [[6](#ref-6)]. On the default branch it stops and gives the worktree command.
-- `superpowers:writing-plans` [writes the plan][r25:L16-L17] [with the RFC as its Spec][r25:L67-L68] [[25](#ref-25)]. The developer picks subagent-driven or native execution, and superpowers' model choices stand: [cheap models for mechanical tasks][r26:L144], [the most capable for the final review][r26:L148-L150] [[26](#ref-26)], [the session's own when native][r27:L8-L10] [[27](#ref-27)].
-- The plan's [Global Constraints, which bind every task][r25:L70-L75] [[25](#ref-25)], carry the RFC's contracts, the base branch and four rules: [stay in this checkout][r29:L33-L45] [[29](#ref-29)]; halt on work that would contradict the RFC; if the baseline fails, stop before Task 1 and report it; end after the final review and final message, without the finishing skill. Otherwise only [the executors' safety stops][r26:L27-L31] [[26](#ref-26)] halt the run.
-- `/rfc-implement` [opens the PR through the GitHub MCP, as today][r24:L12] [[24](#ref-24)]. Its description lists the rulings, the deferred minor findings and any open docs findings.
-- After a contradiction, the amended RFC takes a superseding log entry, returns to Draft and is approved again with `/rfc-approve`, [as scaffold-and-drift was][r6] [[6](#ref-6)]. The existing plan is then revised for the developer's approval, and its execution workspace is cleared if task numbers change.
-- The process document's [Opus rule][r1:L136] covers only writing and reviewing RFCs, and [its rule against inline work][r1:L134] only writing, reviewing and updating them [[1](#ref-1)]. [`feature-engineer` no longer implements RFCs][r28:L71] [[28](#ref-28)].
-- [`rfc-resolve`'s guesses][r30:L30-L61] [and identifiers][r30:L76-L81] [[30](#ref-30)], [`rfc-summary`][r31:L27-L33] [[31](#ref-31)] and [the repository's frontmatter test][r32:L336] [[32](#ref-32)] skip names ending in `.plan.md`, and the frontmatter helpers reject them. [The rule that `rfc` equals the filename stem][r1:L78] [[1](#ref-1)] covers RFCs only. A later implementing PR's plan is `<rfc-id>.<n>.plan.md`.
-
-### Docs review
-
-- `/docs-review` drops `disable-model-invocation`, which [blocks Claude's call unless the user names the skill][r33#control-who-invokes-a-skill] [[33](#ref-33)]. It runs only where `docs/guide/` holds at least one Markdown file. Its description and a new always-on rule state when:
-
-  ```text
-  6. Docs: in repositories whose docs/guide/ holds Markdown pages, run the docs-review skill on the branch's changes once a change is implemented, before its pull request is ready to merge.
-  ```
-
-- The docs-agent [drops its approval step][r36:L59], [its allow-list][r36:L16-L31] widens to all of `docs/guide/**` [[36](#ref-36)], and it [applies each finding as its own commit][r3:L155] [[3](#ref-3)]. Automatic runs list missing pages and unsettled findings in the PR description, or in the final report when there is no PR.
-- On the default branch it stops and gives the worktree command.
-- Automatic runs cover the branch's diff against its base. In [`/docs-review`][r3:L82] [[3](#ref-3)] and [`/refactor`][r37:L78] [[37](#ref-37)], an RFC identifier means all its plans' files, or before there is a plan, its narrative and contracts as free text. Old RFCs keep their file table.
-- [Both reminder hooks, their sentinel][r4:L3-L27] [[4](#ref-4)] and [the step that clears it][r3:L52-L60] [[3](#ref-3)] are removed.
-
-### superpowers
-
-- `.claude-plugin/plugin.json` adds `"superpowers@claude-plugins-official"` to `dependencies`, and every install list names it, [the seeded `CLAUDE.md` template included][r38:L5-L8] [[38](#ref-38)]. bytewyrd's marketplace [already allows that marketplace][r39:L7] [[39](#ref-39)]. [Subagents such as `rfc-architect` ignore `using-superpowers`][r11:L6-L8] [[11](#ref-11)].
-- Always-on rule 3 becomes:
-
-  ```text
-  3. Design: repositories with a docs/rfcs/ directory use RFCs, not superpowers' brainstorming, for changes that need design (rfc-new skill), and implement an approved RFC with the rfc-implement skill, which plans with writing-plans (process in the rfc-process skill).
-  ```
-
-- [The seeded `CLAUDE.md` template][r38:L1-L10] [[38](#ref-38)] and this repository's `CLAUDE.md` gain one line, since superpowers [takes its locations][r25:L16-L17] [[25](#ref-25)] [from the user's preference][r40:L245-L248] [[40](#ref-40)]. Reverting it is [another `template-changed` drift][r43:L226-L230] [[43](#ref-43)]:
-
-  ```text
-  - superpowers keeps its own specs and plans in ~/.claude/superpowers/<project>/, <project> being the repository root's absolute path with each character other than a letter or digit turned into -; docs/ holds only RFCs and their plans. With docs/rfcs/, start design with /bytewyrd:rfc-new, not superpowers' brainstorming.
-  ```
-
-- The guide's upgrade note tells adopters to change, before their first `/rfc-implement` run, any user-level instruction that forbids `writing-plans` in RFC repositories or keeps an RFC's plan out of `docs/rfcs/`. It also gives the removal command, `claude plugin uninstall superpowers@claude-plugins-official`.
+1. Someone who hasn't followed the discussion can read a new RFC and say what the problem is, what was chosen and why. The cold read during review shows it, before the RFC is presented.
+2. A reader can decide on a new RFC without reading file lists or implementation steps, because it contains none.
+3. Nothing undecided is hidden: a question still open when an RFC is presented appears under Open questions, and an RFC can't be approved while one remains.
+4. An RFC that waited months for its turn can be implemented without first correcting code or steps in it, because its plan is written against the repository as it is when work starts.
+5. After the developer approves the plan, an open pull request is the next thing that needs them, unless the work would contradict the RFC or a safety stop halts it.
+6. In a repository with a guide, a change that makes a page wrong arrives for review with that page already corrected, without anyone having asked. A repository without a guide sees no documentation step.
+7. Nobody loses what works today: older RFCs can still be listed, approved and used as a scope, and no tool mistakes a plan for an RFC.
+8. [A clean install of bytewyrd][r41:L414-L422] [[41](#ref-41)] brings superpowers with it without errors, and in a repository with `docs/rfcs/`, a request that needs design still starts an RFC.
 
 ## Decision log
 
@@ -271,6 +261,21 @@ Alternatives: D11's 2,000 words; a limit on the narrative alone. Why: in the use
 
 **D37. One reviewer reads the RFC cold and retells it** (agent)
 Alternatives: a style rule alone. Why: the first draft passed five reviewers and a link check, and none of them asked whether a person could follow it.
+
+**D38. Every RFC has the top-level headings Summary, Why, Proposed solution, Open questions, Acceptance criteria and Decision log; Why and Proposed solution have subheadings of their own, and discarded solutions appear briefly in the second; this amends D34 and supersedes D35's free choice of headings** (user)
+Alternatives: only the parts tools look up having fixed headings, as in D35. Why: the fixed headings show a reader where everything is, and the narrative continues inside them. References still close the document, as D8 and D32 have it.
+
+**D39. Everything about how the change works or is built belongs in Proposed solution, and contracts are defined there, where they drive the architecture or how components interact; this supersedes D35's Contracts section** (user)
+Alternatives: a Contracts section after the narrative; one as the solution's last subsection. Why: in the user's words, "Contracts is not a fixed section". Wording and checks that drive neither are left to the plan.
+
+**D40. Acceptance criteria show that the original problem is solved; this amends D9** (user)
+Alternatives: criteria that check the implementation piece by piece, as this RFC had. Why: in the user's words, they are "how we make sure that the original problem is actually solved when implemented". Checks on the pieces belong to the plan.
+
+**D41. An open question is an entry under Open questions, which reads "None." when there are none; a Draft can be presented with one, and `/rfc-approve` stops while one remains; this supersedes D28 and D2's rule that a presented RFC has none** (agent)
+Alternatives: D28's hidden marker in the log; approving with questions open. Why: the section the user asked for shows questions to every reader, and approval still means that everything is decided.
+
+**D42. A new-format RFC is one with a `## Decision log` heading; this supersedes D27** (agent)
+Alternatives: `## Summary`, which both formats now have; a frontmatter field. Why: [none of the 24 old RFCs has it][r17] [[17](#ref-17)].
 
 ## References
 
