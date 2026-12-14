@@ -40,7 +40,7 @@ Every RFC has the same top-level headings:
 - **Proposed solution** covers everything about how the change will work and how it will be built, including its costs and a brief description of the alternatives considered.
 - **Open questions** lists what is still undecided.
 - **Acceptance criteria** describe how to verify that the problem in Why has been solved.
-- **Decision log** records every choice made while writing, who made it and what the alternatives were.
+- **Decision log** records every choice made while writing the RFC, and every change made to it after that and before it is implemented. Each entry says who made the decision and what the alternatives were.
 
 References follow at the end. Why and Proposed solution have subheadings chosen by the author. If the change touches authentication, secrets, permissions, user data or outside services, one of the solution's subheadings is Security, which [our security reviewer looks for][r23:L80] [[23](#ref-23)].
 
@@ -52,7 +52,7 @@ An RFC describes the benefits and costs of making the change and of not making i
 
 These rules are defined only in the `rfc-process` skill. The drafting agent's [own copy of the section list][r16:L50-L59] [[16](#ref-16)] is removed, and [the template in `/rfc-new`][r19:L64-L108] [[19](#ref-19)] is reduced to the frontmatter and the headings.
 
-Existing RFCs are not rewritten. The tools recognise a new one by its Decision log, a heading [none of the 24 RFCs written before this one has][r17] [[17](#ref-17)], and `/rfc-approve` continues to [show the Summary][r18:L55] [[18](#ref-18)] for both kinds. When an RFC is amended, the affected text is rewritten, and the log records what changed. Log entries are dated and numbered, and a reversal is a new entry that names the one it replaces.
+Existing RFCs are not rewritten. The tools recognise a new one by its Decision log, a heading [none of the 24 RFCs written before this one has][r17] [[17](#ref-17)], and `/rfc-approve` continues to [show the Summary][r18:L55] [[18](#ref-18)] for both kinds. When an RFC is changed after it is written, for example after feedback or because implementation would contradict it, the affected text is rewritten and the log records what changed and why. Log entries are dated and numbered, and a reversal is a new entry that names the one it replaces.
 
 ### Handling open questions
 
@@ -288,6 +288,9 @@ Alternatives: the more figurative style this RFC had. Why: in the user's words, 
 
 **D44. Statements about the current state say when they were true, with "at the time of writing" or a date** (user)
 Alternatives: undated present tense, as this RFC had. Why: an RFC is read long after the state it describes has changed.
+
+**D45. The decision log also records changes made to the RFC after it is written and before it is implemented** (user)
+Alternatives: only the decisions made while writing. Why: the design can change in that period, and the log is where a reader looks for the reason.
 
 ## References
 
