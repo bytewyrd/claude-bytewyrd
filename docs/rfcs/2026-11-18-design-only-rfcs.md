@@ -69,7 +69,7 @@ An RFC describes the benefits and costs of making the change and of not making i
 
 These rules are defined only in the `rfc-process` skill. The drafting agent's [own copy of the section list][r16:L50-L59] [[16](#ref-16)] is removed, and [the template in `/rfc-new`][r19:L64-L108] [[19](#ref-19)] is reduced to the frontmatter and the headings.
 
-Existing RFCs are not rewritten. The tools recognise a new one by its Decision log, a heading [none of the 24 RFCs written before this one has][r17] [[17](#ref-17)]. When an RFC is changed after it is written, for example after feedback or because implementation would contradict it, the affected text is rewritten and the log records what changed and why. Log entries are dated and numbered, and a reversal is a new entry that names the one it replaces.
+The text of existing RFCs is not rewritten, and only their status changes, as described under RFC status. The tools recognise a new one by its Decision log, a heading [none of the 24 RFCs written before this one has][r17] [[17](#ref-17)]. When an RFC is changed after it is written, for example after feedback or because implementation would contradict it, the affected text is rewritten and the log records what changed and why. Log entries are dated and numbered, and a reversal is a new entry that names the one it replaces.
 
 ### Handling open questions
 
@@ -106,7 +106,9 @@ The file's `status` field has three values:
 
 `/rfc-approve` is removed. At the time of writing it [shows the Summary and asks for confirmation][r18:L55] [[18](#ref-18)], which reviewing and merging the pull request replaces. `/rfc-summary` lists the accepted RFCs that haven't been implemented, and lists drafts from the open pull requests that add an RFC.
 
-Existing files aren't edited. The tools read Approved as Accepted and Done as Implemented. An RFC on the default branch that is still marked Draft was never approved, so the tools don't treat it as accepted. `/rfc-summary` lists it as needing a decision, and `/rfc-implement` refuses it until its status is changed to Accepted or Dropped in a pull request.
+The implementation updates the status of every existing RFC in this repository. Done becomes Implemented, and Approved becomes Accepted, except for the three approved RFCs that this one replaces, which become Dropped. One RFC is still marked Draft, and the author decides before the implementation is merged whether it becomes Accepted or Dropped.
+
+Other repositories that use bytewyrd have RFCs with the old values too. `/drift`, which already reports files left over from older versions, will list those RFCs with the change each one needs. Until they are changed, the tools read Approved as Accepted and Done as Implemented. They don't treat an RFC that is marked Draft on the default branch as accepted, because nobody approved it: `/rfc-summary` lists it as needing a decision, and `/rfc-implement` refuses it.
 
 This RFC already follows these rules: it is written as Accepted, and merging its pull request accepts it. The tools don't recognise that value until this RFC is implemented, so `/rfc-summary` leaves it out until then. The author will use `writing-plans` directly to plan its implementation, because the current `/rfc-implement` expects the plan to be in the RFC. The new reviewers were tried on this RFC in December 2026. The decision log entries from D55 on record most of what changed as a result. The RFC had been rewritten since its earlier review, so this doesn't show how the two kinds of review compare.
 
@@ -170,7 +172,7 @@ Accepting an RFC no longer has a separate confirmation step. Someone who merges 
 
 There is also less review before the pull request. At the time of writing, [five reviewers][r14:L58-L60] [[14](#ref-14)] read the implementation steps as part of the RFC. Under this proposal fewer agents read the RFC and may miss errors that more would have found, and no agent other than its writer reviews the plan before the developer does. The code is still reviewed by superpowers' reviewers, and by our security reviewer when the RFC has a Security section. Documentation changes are first reviewed in the pull request.
 
-The migration affects the process document, most of the RFC skills, several agents, the hooks and [ten pages of the guide][r13] [[13](#ref-13)], and `docs/rfcs/` will contain RFCs in two formats.
+The migration affects the process document, most of the RFC skills, several agents, the hooks and [ten pages of the guide][r13] [[13](#ref-13)], and `docs/rfcs/` will contain RFCs in two formats. The tools also have to keep reading the old status values, for repositories that haven't updated their RFCs.
 
 Reverting the pull request restores most of the old behaviour. It doesn't uninstall superpowers, which adopters who don't want it [have to remove by hand][r42#plugin-prune] [[42](#ref-42)], and any plans already written would need to move out of `docs/rfcs/`, where the old tools would mistake them for RFCs.
 
@@ -206,7 +208,7 @@ Letting Claude edit documentation unprompted reverses an earlier change that [st
 
 At the time of writing, [other RFCs are planned][r6] [[6](#ref-6)] that will revise the RFC workflow and how our agents are organised. The status change described here was part of the workflow RFC, and the review of RFCs was part of the agents RFC. Both move into this one. How `/rfc-new` creates the branch and the pull request stays with the workflow RFC, and which agent definitions the plugin keeps stays with the other. This RFC goes first so that they can use the new format.
 
-Three approved RFCs that haven't been implemented are no longer needed. Once this RFC is implemented, the author will [drop them][r7:L39], [naming this RFC as the reason][r7:L57-L60] [[7](#ref-7)]:
+Three approved RFCs that haven't been implemented are no longer needed. [Approved RFCs can be dropped][r7:L39], so the implementation marks them Dropped, [with this RFC as the reason][r7:L57-L60] [[7](#ref-7)]:
 
 - [`2026-05-12-post-approval-discretionary-revisions`][r2:post-approval] defines how to record changes made after approval, which the rules for amending an RFC now cover.
 - [`2026-05-10-iterative-consensus-convergence`][r2:iterative] makes `/rfc-consensus-review` repeat until it finds no more errors, and that command is removed.
@@ -226,7 +228,7 @@ None.
 6. In a repository with a guide, a change that makes a page wrong arrives for review with that page already corrected, without anyone having asked. A repository without a guide sees no documentation step.
 7. Merging an RFC's pull request is enough to accept it, and merging the pull request that completes it is enough to mark it implemented. Neither needs another commit or pull request.
 8. Anyone can tell from the repository and its open pull requests whether an RFC is a draft, accepted, partly implemented, implemented or dropped, and why it was dropped.
-9. Older RFCs can still be listed, implemented without following outdated code in them, and used as a scope, and no tool mistakes a plan for an RFC.
+9. Older RFCs can still be listed, implemented without following outdated code in them, and used as a scope, and no tool mistakes a plan for an RFC. Once this RFC is implemented, no RFC in this repository has a status of Draft, Approved or Done.
 10. [A clean install of bytewyrd][r41:L414-L422] [[41](#ref-41)] and, where Claude Code can install a new dependency, an update of an existing one both bring superpowers without errors, and in a repository with `docs/rfcs/`, whose `CLAUDE.md` has the new line, a request that needs design still starts an RFC.
 11. No two reviewers of an RFC have the same task. Every finding from an RFC's review is fixed, shown to be wrong, or put to the author. None is skipped because only one reviewer raised it.
 
@@ -450,6 +452,12 @@ Alternatives: checking only the runs that `/rfc-implement` starts. Why: each clo
 
 **D71. This RFC follows the status rules it proposes: it is written as Accepted and accepted by merging its pull request, without `/rfc-approve`** (user)
 Alternatives: running `/rfc-approve` before the merge; writing Approved, which the tools in place at the time of writing recognise. Why: the merge is the approval under this proposal, and the file won't need another change later.
+
+**D72. The implementation updates the status of this repository's existing RFCs; this supersedes D50's choice not to edit existing files** (user)
+Alternatives: leaving the files as they are and translating the old values when reading them. Why: in the user's words, "it should be updated, as part of the implementation". One set of status values is easier to read.
+
+**D73. Only the status changes, not the text; the RFCs named in D12 and D60 are marked Dropped in the same pull request; in other repositories `/drift` reports the old values, and the tools keep reading them** (agent)
+Alternatives: converting old RFCs to the new format; dropping the three afterwards; editing other repositories' files automatically. Why: old RFCs are records, marking RFCs Accepted just before dropping them serves no purpose, and `/drift` never edits files.
 
 ## References
 
