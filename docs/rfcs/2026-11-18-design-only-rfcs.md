@@ -55,7 +55,7 @@ The proposed solution also defines any contracts, in the subsection they relate 
 - the interface of a key component;
 - the high-level design of something a user interacts with, such as the commands and output of a CLI tool, or a mockup of a UI element that is worth documenting.
 
-Code, example output and mockups are included where they state a contract more clearly than prose. The list of files to change and the order of the steps are left to the plan.
+An RFC can include code that helps explain the design, such as interface definitions, conceptual code or example output. It doesn't include a comprehensive list of the changes to make, which is left to the plan along with the order of the steps. A mockup can be an image or a working visual prototype instead of code or text. The author chooses the medium that communicates the design best in each case.
 
 An RFC should be as short as it can be while still explaining itself, and there is no word limit. When an RFC gets long, the drafting agent checks whether it should be split into several RFCs, or whether some of its detail belongs in the plan. If so, it recommends the split and the author decides. Content is not condensed or cut only to reduce length. During review, one reviewer reads the draft without any other context and states the problem, the proposed solution and the reasons for it. Anything the reviewer can't state is rewritten.
 
@@ -172,7 +172,7 @@ None.
 ## Acceptance criteria
 
 1. Someone who hasn't followed the discussion can read a new RFC and say what the problem is, what was chosen and why. The reviewer who reads the draft without other context confirms this before the RFC is presented.
-2. A reader can decide on a new RFC without reading file lists or implementation steps, because it contains none.
+2. A reader can decide on a new RFC without reading a full list of changes or implementation steps, because it contains none. Any code in it is there to explain the design.
 3. A question still open when an RFC is presented appears under Open questions, and implementation can't start while one remains.
 4. An RFC accepted months earlier can be implemented without first correcting code or steps in it, because its plan is written against the repository as it is when work starts.
 5. After the developer approves the plan, an open pull request is the next thing that needs them, unless the work would contradict the RFC or a safety stop halts it.
@@ -342,6 +342,9 @@ Alternatives: editing every existing file, in every repository that uses the plu
 
 **D51. Contracts include shared assumptions, the interfaces of key components, and the high-level design of what a user interacts with, such as a CLI's interface or a UI mockup; this extends D39** (user)
 Alternatives: only the architecture and how components interact. Why: these also need to be agreed before implementation, and one example didn't show the range.
+
+**D52. An RFC can include code that explains the design, such as interface definitions and conceptual code, but not a comprehensive list of changes; mockups can be visual, and the author chooses the medium case by case** (user)
+Alternatives: code only where prose can't state a contract precisely. Why: code or a visual is sometimes the clearest way to explain a design, and what made RFCs long was listing every change.
 
 ## References
 
