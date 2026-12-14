@@ -48,7 +48,14 @@ Every RFC has the same top-level headings:
 
 References follow at the end. Why and Proposed solution have subheadings chosen by the author. If the change touches authentication, secrets, permissions, user data or outside services, one of the solution's subheadings is Security, which [our security reviewer looks for][r23:L80] [[23](#ref-23)].
 
-The proposed solution also defines any contracts, in the subsection they relate to. A contract is something that determines the architecture or how components interact, such as a file format that two tools share. Code is included only where a contract can't be stated precisely without it. The list of files to change and the order of the steps are left to the plan.
+The proposed solution also defines any contracts, in the subsection they relate to. A contract is something that determines the architecture, how components interact or how a user interacts with the system. Examples are:
+
+- a file format that two tools share;
+- an assumption that several parts of the system rely on;
+- the interface of a key component;
+- the high-level design of something a user interacts with, such as the commands and output of a CLI tool, or a mockup of a UI element that is worth documenting.
+
+Code, example output and mockups are included where they state a contract more clearly than prose. The list of files to change and the order of the steps are left to the plan.
 
 An RFC should be as short as it can be while still explaining itself, and there is no word limit. When an RFC gets long, the drafting agent checks whether it should be split into several RFCs, or whether some of its detail belongs in the plan. If so, it recommends the split and the author decides. Content is not condensed or cut only to reduce length. During review, one reviewer reads the draft without any other context and states the problem, the proposed solution and the reasons for it. Anything the reviewer can't state is rewritten.
 
@@ -332,6 +339,9 @@ Alternatives: amending it in the implementing pull request. Why: an amendment ha
 
 **D50. Tools read Approved as Accepted and Done as Implemented, and treat an RFC on the default branch marked Draft as undecided** (agent)
 Alternatives: editing every existing file, in every repository that uses the plugin; treating such a Draft as accepted. Why: old files keep working without a migration, and nobody approved that Draft.
+
+**D51. Contracts include shared assumptions, the interfaces of key components, and the high-level design of what a user interacts with, such as a CLI's interface or a UI mockup; this extends D39** (user)
+Alternatives: only the architecture and how components interact. Why: these also need to be agreed before implementation, and one example didn't show the range.
 
 ## References
 
