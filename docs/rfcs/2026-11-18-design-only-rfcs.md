@@ -15,21 +15,23 @@ This RFC changes what an RFC contains and how an approved one is implemented. An
 
 ### RFCs combine design and implementation detail
 
-An RFC is written to think through a change before building it and to record why it was built that way. Our process also requires it to be "[the implementation spec that agents follow][r1:L14]" [[1](#ref-1)], with [a table of every file to change][r1:L112-L119] [[1](#ref-1)] and [the exact code for each step][r19:L88-L90] [[19](#ref-19)]. This makes RFCs long: [the median in this repository is 9,013 words][r2] [[2](#ref-2)]. A person deciding whether to approve the design has to read through implementation detail that doesn't affect the decision.
+An RFC is written to think through a change before building it and to record why it was built that way. At the time of writing, our process also requires it to be "[the implementation spec that agents follow][r1:L14]" [[1](#ref-1)], with [a table of every file to change][r1:L112-L119] [[1](#ref-1)] and [the exact code for each step][r19:L88-L90] [[19](#ref-19)]. This makes RFCs long: [the median of the 24 RFCs in this repository in November 2026 is 9,013 words][r2] [[2](#ref-2)]. A person deciding whether to approve the design has to read through implementation detail that doesn't affect the decision.
 
 ### Implementation detail goes out of date
 
-The code in an RFC is written against the repository as it was at the time. If the RFC isn't implemented soon after approval, the repository changes and the code in the RFC no longer matches it. [Three RFCs approved in May 2026 are still unimplemented][r2] [[2](#ref-2)]. Whoever implements them will have to check each step against the current code.
+The code in an RFC is written against the repository as it was at the time. If the RFC isn't implemented soon after approval, the repository changes and the code in the RFC no longer matches it. [Three RFCs approved in May 2026 were still unimplemented in November 2026][r2] [[2](#ref-2)]. Whoever implements them will have to check each step against the current code.
 
 ### Documentation updates require a person
 
-The author prefers to review a finished pull request rather than approve steps during a session, so agents should be able to go from an approved plan to an open pull request without help. They can't do that today, because updating the guide is part of the work and Claude isn't allowed to start `/docs-review`. [Only the user can start it][r3:L5], and [it waits for approval before changing anything][r3:L136-L142] [[3](#ref-3)]. [A hook reminds Claude to ask the user to run it][r5:L39] [[5](#ref-5)], but the user still has to act.
+The author prefers to review a finished pull request rather than approve steps during a session, so agents should be able to go from an approved plan to an open pull request without help. At the time of writing they can't, because updating the guide is part of the work and Claude isn't allowed to start `/docs-review`. [Only the user can start it][r3:L5], and [it waits for approval before changing anything][r3:L136-L142] [[3](#ref-3)]. [A hook reminds Claude to ask the user to run it][r5:L39] [[5](#ref-5)], but the user still has to act.
 
 ## Proposed solution
 
 ### RFC format
 
 An RFC is written for a person who hasn't followed the discussion. It gives the context needed to understand the problem before describing the solution, and explains the reasoning in connected prose. Lists are used only for items that are separate from each other, such as acceptance criteria. The language is plain: it states facts and reasons directly, without figures of speech or dramatic phrasing.
+
+An RFC is also read long after it is written, often after the change it proposes has been made. Statements about the current state therefore say when they were true, with "at the time of writing" or a date, so that a later reader doesn't take them as a description of the present. Words such as "today" and "currently" are avoided, because they don't say which day is meant.
 
 Every RFC has the same top-level headings:
 
@@ -50,7 +52,7 @@ An RFC describes the benefits and costs of making the change and of not making i
 
 These rules are defined only in the `rfc-process` skill. The drafting agent's [own copy of the section list][r16:L50-L59] [[16](#ref-16)] is removed, and [the template in `/rfc-new`][r19:L64-L108] [[19](#ref-19)] is reduced to the frontmatter and the headings.
 
-Existing RFCs are not rewritten. The tools recognise a new one by its Decision log, a heading [none of the older 24 has][r17] [[17](#ref-17)], and `/rfc-approve` continues to [show the Summary][r18:L55] [[18](#ref-18)] for both kinds. When an RFC is amended, the affected text is rewritten, and the log records what changed. Log entries are dated and numbered, and a reversal is a new entry that names the one it replaces.
+Existing RFCs are not rewritten. The tools recognise a new one by its Decision log, a heading [none of the 24 RFCs written before this one has][r17] [[17](#ref-17)], and `/rfc-approve` continues to [show the Summary][r18:L55] [[18](#ref-18)] for both kinds. When an RFC is amended, the affected text is rewritten, and the log records what changed. Log entries are dated and numbered, and a reversal is a new entry that names the one it replaces.
 
 ### Handling open questions
 
@@ -58,13 +60,13 @@ Agents draft most of our RFCs. When the drafting agent reaches a question that t
 
 If the user isn't ready to answer a question, it stays under Open questions. The RFC can still be presented and discussed, but `/rfc-approve` stops while any question remains, so that nothing undecided reaches implementation.
 
-Reviewers also need to change. Our code reviewer currently looks for [gaps that "the implementor will have to invent"][r22:L60] [[22](#ref-22)], which would lead it to ask for implementation detail. Reviewers will instead check whether a decision is missing or a contract is unclear.
+Reviewers also need to change. At the time of writing, our code reviewer looks for [gaps that "the implementor will have to invent"][r22:L60] [[22](#ref-22)], which would lead it to ask for implementation detail. Reviewers will instead check whether a decision is missing or a contract is unclear.
 
 ### Implementing an approved RFC
 
 The plan will be written by superpowers, a plugin in Anthropic's official marketplace. Its `writing-plans` skill breaks a design into small tasks, and its other skills carry out the tasks and record what was done. bytewyrd will declare it as a dependency, which [our marketplace already permits][r39:L7] [[39](#ref-39)].
 
-`/rfc-implement` starts from an approved RFC with no [unanswered `FEEDBACK:` comment][r15:L3-L5] [[15](#ref-15)] in it, which [replaces today's scan for placeholders][r24:L45-L47] [[24](#ref-24)], and asks `writing-plans` for a plan [with the RFC as its spec][r25:L67-L68] [[25](#ref-25)]. The plan is saved beside the RFC as `docs/rfcs/<rfc-id>.plan.md`, and a later pull request for the same RFC gets `<rfc-id>.<n>.plan.md`. The suffix is how our tools tell plans from RFCs: [the code that finds RFCs][r30:L30-L61] [[30](#ref-30)] and [the code that lists them][r31:L27-L33] [[31](#ref-31)] skip any file ending in `.plan.md`.
+`/rfc-implement` starts from an approved RFC with no [unanswered `FEEDBACK:` comment][r15:L3-L5] [[15](#ref-15)] in it, which [replaces the existing scan for placeholders][r24:L45-L47] [[24](#ref-24)], and asks `writing-plans` for a plan [with the RFC as its spec][r25:L67-L68] [[25](#ref-25)]. The plan is saved beside the RFC as `docs/rfcs/<rfc-id>.plan.md`, and a later pull request for the same RFC gets `<rfc-id>.<n>.plan.md`. The suffix is how our tools tell plans from RFCs: [the code that finds RFCs][r30:L30-L61] [[30](#ref-30)] and [the code that lists them][r31:L27-L33] [[31](#ref-31)] skip any file ending in `.plan.md`.
 
 The developer reads and approves the plan before any code is written, and chooses whether it is carried out by separate agents or in the current session. This is the only approval during the session. The agents then work without further approval until a pull request is open. When separate agents do the work, superpowers picks their models: [cheaper ones for mechanical tasks][r26:L144] and [the most capable for the final review][r26:L148-L150] [[26](#ref-26)]. Our own `feature-engineer` agent [no longer implements RFCs][r28:L71] [[28](#ref-28)].
 
@@ -84,11 +86,11 @@ Claude will be able to run `/docs-review` itself, at the end of `/rfc-implement`
 
 Because there is no approval step, what an automatic run can do is limited. It runs only in repositories that have a guide in `docs/guide/`, checks only what the branch changed, and edits only the guide. [Each fix is a separate commit][r3:L155] [[3](#ref-3)], so it can be reviewed and reverted on its own. If a page is missing, the run reports it in the pull request and doesn't create the page. On the default branch, both `/docs-review` and `/rfc-implement` stop and give the command for creating a worktree.
 
-`/docs-review` and `/refactor` also accept an RFC as their scope, and today [both][r3:L82] [[3](#ref-3)] [read its file table][r37:L78] [[37](#ref-37)]. For a new RFC they take the files from its plans, or work from the proposed solution if there is no plan yet.
+`/docs-review` and `/refactor` also accept an RFC as their scope, and at the time of writing [both][r3:L82] [[3](#ref-3)] [read its file table][r37:L78] [[37](#ref-37)]. For a new RFC they take the files from its plans, or work from the proposed solution if there is no plan yet.
 
 ### Integrating superpowers
 
-[Everyone who enables bytewyrd gets superpowers too][r8#dependencies] [[8](#ref-8)], and superpowers [loads its own instructions into every session][r9:L49] [[9](#ref-9)]. They tell Claude to use a skill if there is "[even a 1% chance][r11:L11]" it applies, and to [brainstorm before designing][r11:L30], which conflicts with our RFC process. [The user's own instructions take priority over them][r11:L65] [[11](#ref-11)], so we resolve the conflict with instructions in two places. The design rule that bytewyrd adds to every session becomes:
+[Everyone who enables bytewyrd gets superpowers too][r8#dependencies] [[8](#ref-8)], and superpowers [loads its own instructions into every session][r9:L49] [[9](#ref-9)]. At the time of writing, they tell Claude to use a skill if there is "[even a 1% chance][r11:L11]" it applies, and to [brainstorm before designing][r11:L30], which conflicts with our RFC process. [The user's own instructions take priority over them][r11:L65] [[11](#ref-11)], so we resolve the conflict with instructions in two places. The design rule that bytewyrd adds to every session becomes:
 
 ```text
 3. Design: repositories with a docs/rfcs/ directory use RFCs, not superpowers' brainstorming, for changes that need design (rfc-new skill), and implement an approved RFC with the rfc-implement skill, which plans with writing-plans (process in the rfc-process skill).
@@ -106,7 +108,7 @@ Adopters whose personal instructions already say where plans go, or forbid `writ
 
 The dependency is the largest cost. superpowers adds instructions to every session, and [its content can change without our review][r12:L3827-L3837] [[12](#ref-12)], whenever the marketplace moves to a newer commit.
 
-There is also less review before the pull request. Today [five reviewers][r14:L58-L60] [[14](#ref-14)] read the implementation steps as part of the RFC. Under this proposal only the developer reviews the plan, and documentation changes are first reviewed in the pull request.
+There is also less review before the pull request. At the time of writing, [five reviewers][r14:L58-L60] [[14](#ref-14)] read the implementation steps as part of the RFC. Under this proposal only the developer reviews the plan, and documentation changes are first reviewed in the pull request.
 
 The migration affects the process document, most of the RFC skills, several agents, the hooks and [ten pages of the guide][r13] [[13](#ref-13)], and `docs/rfcs/` will contain RFCs in two formats.
 
@@ -114,7 +116,7 @@ Reverting the pull request restores most of the old behaviour. It doesn't uninst
 
 ### Security
 
-superpowers is third-party code that will run on the machine of everyone who uses bytewyrd. It [runs a hook at the start of each session][r10:L3-L9] [[10](#ref-10)], [outside the sandbox, as all hooks do][r5:L42] [[5](#ref-5)], and [helper scripts while a plan is being carried out][r27:L173-L175] [[27](#ref-27)]. [The official marketplace pins it to a single commit][r12:L3827-L3837] [[12](#ref-12)], so upstream changes reach users only when that pin is updated.
+superpowers is third-party code that will run on the machine of everyone who uses bytewyrd. It [runs a hook at the start of each session][r10:L3-L9] [[10](#ref-10)], [outside the sandbox, as all hooks do][r5:L42] [[5](#ref-5)], and [helper scripts while a plan is being carried out][r27:L173-L175] [[27](#ref-27)]. At the time of writing, [the official marketplace pins it to a single commit][r12:L3827-L3837] [[12](#ref-12)], so upstream changes reach users only when that pin is updated.
 
 Letting Claude edit documentation unprompted reverses an earlier change that [stopped it from starting `/docs-review` on its own][r44:L47] [[44](#ref-44)]. The risk is limited by restricting edits to `docs/guide/` and by review of the pull request. This proposal doesn't affect secrets, permissions or user data.
 
@@ -130,7 +132,7 @@ Letting Claude edit documentation unprompted reverses an earlier change that [st
 
 ### Related RFCs
 
-[Other planned RFCs][r6] [[6](#ref-6)] will revise the RFC lifecycle and how reviewers are organised, so this RFC doesn't change either. It goes first so that they can use the new format. It also replaces one approved RFC: the rule about work that contradicts an RFC covers the same problem as [`2026-05-12-post-approval-discretionary-revisions`][r2:post-approval] [[2](#ref-2)] does, so the author will [drop it][r7:L39], [naming this RFC as the reason][r7:L57-L60] [[7](#ref-7)], once this one is built.
+At the time of writing, [other RFCs are planned][r6] [[6](#ref-6)] that will revise the RFC lifecycle and how reviewers are organised, so this RFC doesn't change either. It goes first so that they can use the new format. It also replaces one approved RFC: the rule about work that contradicts an RFC covers the same problem as [`2026-05-12-post-approval-discretionary-revisions`][r2:post-approval] [[2](#ref-2)] does, so the author will [drop it][r7:L39], [naming this RFC as the reason][r7:L57-L60] [[7](#ref-7)], once this one is built.
 
 ## Open questions
 
@@ -283,6 +285,9 @@ Alternatives: `## Summary`, which both formats now have; a frontmatter field. Wh
 
 **D43. RFCs use plain language, and the Summary only states what the RFC is about** (user)
 Alternatives: the more figurative style this RFC had. Why: in the user's words, "That flavourful writing does not fit an RFC."
+
+**D44. Statements about the current state say when they were true, with "at the time of writing" or a date** (user)
+Alternatives: undated present tense, as this RFC had. Why: an RFC is read long after the state it describes has changed.
 
 ## References
 
