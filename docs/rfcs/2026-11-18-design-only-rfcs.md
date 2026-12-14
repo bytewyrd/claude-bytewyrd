@@ -90,7 +90,7 @@ Every finding quotes the RFC and gives evidence. Reviewers report what they find
 
 The cold reader and the checker are separate because one must not have the context that the other needs. In a [1995 experiment on requirements documents][r66] [[66](#ref-66)], people who each searched for different kinds of fault found more than people who used a checklist or no method. Giving agents different roles isn't enough by itself: in a [study of code review][r65] [[65](#ref-65)], splitting one model into four specialists that all saw the same input gave no measurable improvement, and repeating a single reviewer three times scored slightly higher, though the difference wasn't statistically significant. This is why each reviewer here has its own task, information or question, and not only a role. We found no study that tests this split on design documents, so whether it finds more than the current process is [UNVERIFIED].
 
-Findings aren't counted or voted on. The session that runs the review checks each one against its evidence. It has confirmed errors and unclear text fixed, discards findings that are wrong, and brings every remaining design concern to the author as an open question. The review then ends, with two exceptions. If the cold reader misunderstood the problem, the solution or the reasons, a new cold reader reads the rewritten RFC. If a fix changed the design, the checker reads the changed parts again.
+Findings aren't counted or voted on. The session that runs the review checks each one against its evidence. It has confirmed errors and unclear text fixed, discards findings that are wrong, and brings every remaining design concern to the author as an open question. The review then ends, with three exceptions. If the review led to a Security section being added, the security reviewer reads it. If the cold reader misunderstood the problem, the solution or the reasons, a new cold reader reads the rewritten RFC, and the author is told about anything that reader still misunderstood. If a fix changed the design, the checker reads the changed parts again.
 
 None of the reviewers asks for implementation detail. At the time of writing, our code reviewer looks for [gaps that "the implementor will have to invent"][r22:L60] [[22](#ref-22)], which would have that effect, so the checker gets its own instructions. `/rfc-new` runs the review, and a new `/rfc-review` command runs it again on request. `/rfc-consensus-review` and the table of domain reviewers are removed.
 
@@ -102,13 +102,13 @@ The file's `status` field has three values:
 
 - **Accepted** is the value the RFC is written with. It takes effect when the pull request is merged, so accepting an RFC needs no further commit.
 - **Implemented** is set by `/rfc-implement` in the pull request that completes the work, and also takes effect when that pull request is merged. The `implemented_by` field lists every pull request that implemented part of the RFC, and each one adds itself.
-- **Dropped** means an accepted RFC won't be implemented, or that another RFC has superseded it. `/rfc-drop` makes this change in a pull request and records why in `drop_reason`, which is still required. When an RFC is superseded, the reason names the one that replaces it. An RFC that was already implemented stays Implemented, because the status records what was built.
+- **Dropped** means an accepted RFC won't be implemented, or that another RFC has superseded it. `/rfc-drop` makes this change in a pull request and records why in `drop_reason`, which is still required. When an RFC is superseded, the reason names the one that replaces it. An RFC that was already implemented stays Implemented, because the status records what was built. One that is only partly implemented can be dropped, and its `implemented_by` field still shows what was built.
 
 `/rfc-approve` is removed. At the time of writing it [shows the Summary and asks for confirmation][r18:L55] [[18](#ref-18)], which reviewing and merging the pull request replaces. `/rfc-summary` lists the accepted RFCs that haven't been implemented, and lists drafts from the open pull requests that add an RFC.
 
 Existing files aren't edited. The tools read Approved as Accepted and Done as Implemented. An RFC on the default branch that is still marked Draft was never approved, so the tools don't treat it as accepted. `/rfc-summary` lists it as needing a decision, and `/rfc-implement` refuses it until its status is changed to Accepted or Dropped in a pull request.
 
-This RFC is itself approved under the existing process, because the new one doesn't exist until it is implemented. The author will use `writing-plans` directly to plan its implementation, because the current `/rfc-implement` expects the plan to be in the RFC. The new reviewers were tried on this RFC in December 2026. They found errors that the earlier review had missed, such as [superpowers' rule to settle conflicts without stopping][r26:L19-L25] [[26](#ref-26)], but the RFC had changed in between, so this isn't a direct comparison.
+This RFC is itself approved under the existing process, because the new one doesn't exist until it is implemented. The author will use `writing-plans` directly to plan its implementation, because the current `/rfc-implement` expects the plan to be in the RFC. The new reviewers were tried on this RFC in December 2026. The decision log entries from D55 on record most of what changed as a result. The RFC had been rewritten since its earlier review, so this doesn't show how the two kinds of review compare.
 
 ### Implementing an accepted RFC
 
@@ -120,17 +120,17 @@ The plan is saved beside the RFC as `docs/rfcs/<rfc-id>.plan.md`. If the work is
 
 The developer reads and approves the plan before any code is written, and chooses whether it is carried out by separate agents or in the current session. No other approval is needed during the session unless the plan has to change because the RFC does. The agents then work without further approval until a pull request is open. When separate agents do the work, superpowers picks their models: [cheaper ones for mechanical tasks][r26:L144] and [the most capable for the final review][r26:L148-L150] [[26](#ref-26)]. Our own `feature-engineer` agent, which [implements RFCs at the time of writing][r28:L71] [[28](#ref-28)], will no longer do so.
 
-The RFC determines the scope, the contracts and the logged decisions. The plan determines everything else. If the work would contradict the RFC, the agents stop and tell the developer. The RFC is amended in a pull request of its own, as is any other change to an accepted RFC. Once that is merged, the plan is revised to match and approved by the developer, and the work continues. Choices that don't contradict the RFC don't need a new approval. In an RFC written in the old format, the file list, the steps and their code are reference material and don't bind the plan, because they may be out of date. Its section on risks and open questions is shown to the developer, who decides whether anything in it has to be settled first.
+The RFC determines the scope, the contracts and the logged decisions. The plan determines everything else. If the work would contradict the RFC, the agents stop and tell the developer. The RFC is amended in a pull request of its own, as is any other change to an accepted RFC. Once that is merged, the plan is revised to match and approved by the developer, and the work continues. Choices that don't contradict the RFC don't need a new approval. In an RFC written in the old format, the file list, the steps and their code are reference material and don't bind the plan, because they may be out of date. Its section on risks and open questions is shown to the developer, who decides whether anything in it has to be settled first. If the old RFC has no acceptance criteria, its first plan proposes them and the developer confirms them when approving it. A section called Security Considerations counts as its Security section.
 
 These rules are written into the plan. A plan has a Global Constraints section [that binds every task][r25:L70-L75] [[25](#ref-25)], and [unlike the conversation, a file survives when the session's context is compacted][r27:L115-L119] [[27](#ref-27)]. `/rfc-implement` puts the RFC's contracts there, along with these instructions:
 
 - Work in the current checkout and [don't create another worktree][r29:L33-L45] [[29](#ref-29)].
 - Stop if the work would contradict the RFC.
 - Stop before the first task if the existing tests already fail.
-- Stop before anything destructive, security-sensitive or outside the checkout.
+- Keep superpowers' own four stops: a destructive operation, a security-sensitive action, a side effect outside the checkout that would normally need permission, and a plan too broken to follow. Pushing the feature branch and opening its pull request, which `/rfc-implement` does at the end, are not among them.
 - End after superpowers' final code review.
 
-Stopping when the work contradicts the RFC differs from what superpowers does by default. Its skills tell agents to [settle conflicts themselves, record the decision and keep going][r26:L19-L25], and to stop [only in four situations][r26:L27-L31] [[26](#ref-26)]. superpowers gives priority to [direct requests and project instructions][r11:L65] [[11](#ref-11)] and doesn't mention plans, so `/rfc-implement` also gives these instructions directly to the agent that carries out the plan. That this is enough to make agents stop is [UNVERIFIED], and the acceptance criteria test it.
+Stopping when the work contradicts the RFC differs from what superpowers does by default. Its skills tell agents to [settle conflicts themselves, record the decision and keep going][r26:L19-L25], and to stop [only in those four situations][r26:L27-L31] [[26](#ref-26)]. superpowers gives priority to [direct requests and project instructions][r11:L65] [[11](#ref-11)] and doesn't mention plans, so `/rfc-implement` also gives these instructions directly to the agent that carries out the plan. That this is enough to make agents stop is [UNVERIFIED], and the acceptance criteria test it.
 
 The instruction to end after the final review is needed because superpowers normally ends a run by [asking the developer what to do with the branch][r45:L78-L82] [[45](#ref-45)], and [one of the answers merges it locally and deletes the worktree][r45:L159-L174] [[45](#ref-45)]. Here the run should end with a pull request, so `/rfc-implement` does the final steps itself. It saves the decisions made during implementation in the plan file. If the RFC has a Security section, the security reviewer compares the finished code with it, and confirmed problems are fixed. `/rfc-implement` then runs `/docs-review`, pushes the branch, opens the pull request and updates the RFC's status fields. The pull request description lists those decisions and anything left unresolved.
 
@@ -142,7 +142,7 @@ Claude will be able to run `/docs-review` itself, at the end of `/rfc-implement`
 6. Docs: in repositories whose docs/guide/ holds Markdown pages, run the docs-review skill on the branch's changes once a change is implemented, before its pull request is ready to merge.
 ```
 
-Because there is no approval step, what an automatic run can do is limited. It runs only in repositories that have a guide in `docs/guide/`, checks only what the branch changed, and edits only the guide. `/rfc-implement` confirms afterwards that the run's commits touch nothing outside `docs/guide/`. [`README.md` is also in the command's scope][r3:L185] [[3](#ref-3)], but an automatic run only reports a problem there in the pull request, and fixing it is left to a run that the user starts. [Each fix is a separate commit][r3:L155] [[3](#ref-3)], so it can be reviewed and reverted on its own. If a page is missing, the run reports it in the pull request and doesn't create the page. On the default branch, both `/docs-review` and `/rfc-implement` stop and give the command for creating a worktree.
+Because there is no approval step, what an automatic run can do is limited. It runs only in repositories that have a guide in `docs/guide/`, checks only what the branch changed, and edits only the guide. Every automatic run ends by confirming that its commits touch nothing outside `docs/guide/`, and reports any that do. [`README.md` is also in the command's scope][r3:L185] [[3](#ref-3)], but an automatic run only reports a problem there in the pull request, and fixing it is left to a run that the user starts. [Each fix is a separate commit][r3:L155] [[3](#ref-3)], so it can be reviewed and reverted on its own. If a page is missing, the run reports it in the pull request and doesn't create the page. On the default branch, both `/docs-review` and `/rfc-implement` stop and give the command for creating a worktree.
 
 `/docs-review` and `/refactor` can also be given an RFC to say which files to work on. At the time of writing, [both][r3:L82] [[3](#ref-3)] [read the RFC's table of files][r37:L78] [[37](#ref-37)], which new RFCs don't have. For a new RFC they take the files from its plans, or work from the proposed solution if there is no plan yet.
 
@@ -151,7 +151,7 @@ Because there is no approval step, what an automatic run can do is limited. It r
 [Everyone who enables bytewyrd gets superpowers too][r8#dependencies] [[8](#ref-8)], and superpowers [loads its own instructions into every session][r9:L49] [[9](#ref-9)]. At the time of writing, they tell Claude to use a skill if there is "[even a 1% chance][r11:L11]" it applies, and to [brainstorm before designing][r11:L30], which conflicts with our RFC process. [The user's own instructions take priority over them][r11:L65] [[11](#ref-11)], so we resolve the conflict with instructions in two places. The design rule that bytewyrd adds to every session becomes:
 
 ```text
-3. Design: repositories with a docs/rfcs/ directory use RFCs, not superpowers' brainstorming, for changes that need design (rfc-new skill), and implement an accepted RFC with the rfc-implement skill, which plans with writing-plans (process in the rfc-process skill).
+3. Design: repositories with a docs/rfcs/ directory use RFCs, not superpowers' brainstorming, for changes that need design (rfc-new skill), and, when the user asks, implement an accepted RFC with the rfc-implement skill, which plans with writing-plans (process in the rfc-process skill).
 ```
 
 The `CLAUDE.md` we seed, and this repository's own, also gain a line. superpowers writes its documents [inside the repository][r25:L16-L17] [[25](#ref-25)] [unless the user prefers somewhere else][r40:L245-L248] [[40](#ref-40)], and for work that has no RFC we want them kept elsewhere, so that `docs/` holds only RFCs and their plans:
@@ -164,7 +164,7 @@ superpowers promises priority only to project instructions and direct requests, 
 
 ### Costs
 
-The dependency is the largest cost. superpowers adds instructions to every session, and [its content can change without our review][r12:L3827-L3837] [[12](#ref-12)], whenever the marketplace moves to a newer commit. People who already use bytewyrd get superpowers through [an ordinary update][r67#when-a-dependency-installs-automatically] [[67](#ref-67)], which needs Claude Code 2.1.319 or later and doesn't install it if non-essential network traffic is turned off.
+The dependency is the largest cost. superpowers adds instructions to every session, and [its content can change without our review][r12:L3827-L3837] [[12](#ref-12)], whenever the marketplace moves to a newer commit. People who already use bytewyrd get superpowers through [an ordinary update][r67#when-a-dependency-installs-automatically] [[67](#ref-67)], which needs Claude Code 2.1.319 or later and doesn't install it if non-essential network traffic is turned off. [bytewyrd doesn't load while a plugin it depends on is missing][r67], so in those cases the user has to install superpowers by hand, and the upgrade note will give the command.
 
 Accepting an RFC no longer has a separate confirmation step. Someone who merges an RFC's pull request accepts the RFC, even if they only meant to merge the document.
 
@@ -182,7 +182,7 @@ Between plan approval and the pull request, agents change code, push and use Git
 
 Agents also read text written by others: web pages, linked sources and, through `/rfc-summary`, pull requests that anyone can open on a public repository. They treat this text as evidence and never as instructions. A person still merges the RFC and approves the plan before any of it leads to code.
 
-Letting Claude edit documentation unprompted reverses an earlier change that [stopped it from starting `/docs-review` on its own][r44:L47] [[44](#ref-44)]. The risk is limited by the check that its commits touch only `docs/guide/` and by review of the pull request.
+Letting Claude edit documentation unprompted reverses an earlier change that [stopped it from starting `/docs-review` on its own][r44:L47] [[44](#ref-44)]. The risk is limited by the check that its commits touch only `docs/guide/` and by review of the pull request. The same change also stopped Claude from starting `/rfc-implement`, which it will now be able to do. That it waits for the user to ask is an instruction, so the developer's approval of the plan is what prevents unwanted code.
 
 ### Alternatives considered
 
@@ -227,7 +227,7 @@ None.
 7. Merging an RFC's pull request is enough to accept it, and merging the pull request that completes it is enough to mark it implemented. Neither needs another commit or pull request.
 8. Anyone can tell from the repository and its open pull requests whether an RFC is a draft, accepted, partly implemented, implemented or dropped, and why it was dropped.
 9. Older RFCs can still be listed, implemented without following outdated code in them, and used as a scope, and no tool mistakes a plan for an RFC.
-10. [A clean install of bytewyrd][r41:L414-L422] [[41](#ref-41)] and an update of an existing one both bring superpowers without errors, and in a repository with `docs/rfcs/`, whose `CLAUDE.md` has the new line, a request that needs design still starts an RFC.
+10. [A clean install of bytewyrd][r41:L414-L422] [[41](#ref-41)] and, where Claude Code can install a new dependency, an update of an existing one both bring superpowers without errors, and in a repository with `docs/rfcs/`, whose `CLAUDE.md` has the new line, a request that needs design still starts an RFC.
 11. No two reviewers of an RFC have the same task. Every finding from an RFC's review is fixed, shown to be wrong, or put to the author. None is skipped because only one reviewer raised it.
 
 ## Decision log
@@ -439,6 +439,15 @@ Alternatives: relying on the drafting agent to include the section. Why: if it i
 **D67. Automatic `/docs-review` runs report problems in `README.md` without fixing them** (agent)
 Alternatives: editing it; ignoring it. Why: D10's unprompted edits were justified by staying inside the guide.
 
+**D68. superpowers' four stops stay in force, and pushing the feature branch and opening its pull request are not among them; this amends D61** (agent)
+Alternatives: stopping before any effect outside the checkout. Why: read literally, that would stop the run before its pull request.
+
+**D69. An old RFC without acceptance criteria gets them in its first plan, and a partly implemented RFC can be dropped; this amends D62 and D63** (agent)
+Alternatives: leaving both undefined. Why: without criteria nothing would mark an old RFC Implemented, and `implemented_by` already records what was built.
+
+**D70. A Security section added because of the review is read by the security reviewer, the author hears what a second cold reader misunderstood, and every automatic `/docs-review` run checks its own commits; this amends D65, D66 and D67** (agent)
+Alternatives: checking only the runs that `/rfc-implement` starts. Why: each closes a gap that the fixes from the review had left. Rule 3 also gains "when the user asks", for D59, which brings it to 287 characters and the always-on context to 1,303; this updates the lengths in D19.
+
 ## References
 
 1. <a name="ref-1"></a>verified: [`skills/rfc-process/references/rfc-process.md`][r1] [L14][r1:L14], [L55–L58][r1:L55-L58], [L78][r1:L78], [L93–L102][r1:L93-L102], [L106][r1:L106], [L112–L119][r1:L112-L119], [L134][r1:L134], [L136][r1:L136], [L163–L188][r1:L163-L188]
@@ -475,7 +484,7 @@ Alternatives: editing it; ignoring it. Why: D10's unprompted edits were justifie
 32. <a name="ref-32"></a>verified: [`tests/py/test_frontmatter.py`][r32] [L336][r32:L336]
 33. <a name="ref-33"></a>Exa: [Extend Claude with skills][r33], sections [Control who invokes a skill][r33#control-who-invokes-a-skill] and [Frontmatter reference][r33#frontmatter-reference]
 34. <a name="ref-34"></a>verified: [`tests/py/test_hooks.py`][r34] [L86–L92][r34:L86-L92]
-35. <a name="ref-35"></a>measured: `len()` in Python of the `additionalContext` in [`hooks/always-on-rules.json`][r35] [L1][r35:L1], before and after rule 3 is replaced and rule 6 added as Design gives them: 968 and 1,282 characters; rule 3 goes from 140 to 266, and rule 6 is 187
+35. <a name="ref-35"></a>measured: `len()` in Python of the `additionalContext` in [`hooks/always-on-rules.json`][r35] [L1][r35:L1], before and after rule 3 is replaced and rule 6 added as Design gives them: 968 and 1,282 characters; rule 3 goes from 140 to 266, and rule 6 is 187. With D70's wording, 1,303 characters, rule 3 at 287
 36. <a name="ref-36"></a>verified: [`agents/docs-agent.md`][r36] [L16–L31][r36:L16-L31], [L31][r36:L31], [L59][r36:L59], [L85][r36:L85]
 37. <a name="ref-37"></a>verified: [`skills/refactor/SKILL.md`][r37] [L78][r37:L78]
 38. <a name="ref-38"></a>verified: [`templates/scaffold/CLAUDE.md.tpl`][r38] [L1–L10][r38:L1-L10], [L5–L8][r38:L5-L8], [L8][r38:L8]
@@ -527,8 +536,6 @@ Alternatives: editing it; ignoring it. Why: D10's unprompted edits were justifie
 [r2:iterative]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/docs/rfcs/2026-05-10-iterative-consensus-convergence.md?plain=1#L5
 [r2:unify]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/docs/rfcs/2026-05-15-unify-rfc-review-markers-rename-rfc-read-reviews.md?plain=1#L5
 [r2:appendix-b]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/docs/rfcs/2026-11-09-scaffold-and-drift.md?plain=1#L391-L907
-[r2:iterative]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/docs/rfcs/2026-05-10-iterative-consensus-convergence.md?plain=1#L5
-[r2:unify]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/docs/rfcs/2026-05-15-unify-rfc-review-markers-rename-rfc-read-reviews.md?plain=1#L5
 [r3]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/skills/docs-review/SKILL.md
 [r3:L5]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/skills/docs-review/SKILL.md?plain=1#L5
 [r3:L52-L60]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/skills/docs-review/SKILL.md?plain=1#L52-L60
