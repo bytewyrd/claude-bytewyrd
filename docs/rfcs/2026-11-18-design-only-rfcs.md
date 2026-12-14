@@ -9,7 +9,7 @@ drop_reason: ~
 
 ## Summary
 
-This RFC changes what an RFC contains, how its status is tracked and how it is implemented. An RFC will describe the problem, the proposed solution and the decisions behind it, and will no longer include an implementation plan. `/rfc-implement` will create the plan with the superpowers `writing-plans` skill, and the developer will approve it before any code is written. Agents will then implement the plan, update the guide with `/docs-review` and open a pull request without further approval. superpowers becomes a dependency of the bytewyrd plugin. The Draft status is removed: an RFC is a draft while its pull request is open and accepted once it is merged. After that, an RFC is marked only when it is implemented or dropped.
+This RFC changes what an RFC contains, how it is reviewed, how its status is tracked and how it is implemented. An RFC will describe the problem, the proposed solution and the decisions behind it, and will no longer include an implementation plan. `/rfc-implement` will create the plan with the superpowers `writing-plans` skill, and the developer will approve it before any code is written. Agents will then implement the plan, update the guide with `/docs-review` and open a pull request without further approval. superpowers becomes a dependency of the bytewyrd plugin. Two reviewers with different tasks, and a third for security, will replace the current review of RFCs by domain reviewers and five identical reviewers. The Draft status is removed: an RFC is a draft while its pull request is open and accepted once it is merged. After that, an RFC is marked only when it is implemented or dropped.
 
 ## Why
 
@@ -28,6 +28,12 @@ The author prefers to review a finished pull request rather than approve steps d
 ### The stored status can disagree with the pull request
 
 At the time of writing, every RFC stores [one of four statuses: Draft, Approved, Done or Dropped][r1:L55-L58] [[1](#ref-1)]. Draft and Approved repeat what the pull request already shows, and each change takes its own commit. [`/rfc-approve` commits the change to Approved][r18:L72-L76] [[18](#ref-18)], and [the change to Done is made after the implementation is merged][r24:L58-L66] [[24](#ref-24)], which [for the most recently completed RFC took a separate pull request][r62] [[62](#ref-62)]. The stored status can also be wrong: in November 2026, [one RFC on the main branch was still marked Draft][r63:L5] [[63](#ref-63)], six months after it was added there.
+
+### RFC reviewers repeat each other
+
+At the time of writing, a new RFC is reviewed twice by agents. [Reviewers chosen by the domains it touches][r1:L163-L188] [[1](#ref-1)] read it first. Then [five copies of the same reviewer][r14:L58-L60] read it with the same instructions, and the number that report a finding decides what happens to it. A verified error is always fixed, but [a concern about the design raised by only one or two reviewers is skipped by default][r14:L104] [[14](#ref-14)].
+
+Agreement between copies of one model is weak evidence, because they tend to make the same mistakes. In a 2026 study of classification tasks, [nine models gave about as much information as two independent ones][r64] [[64](#ref-64)]. The reviews also didn't check whether an RFC can be understood. The first draft of this RFC passed the five reviewers, and the author then found it hard to read.
 
 ## Proposed solution
 
@@ -57,7 +63,7 @@ The proposed solution also defines any contracts, in the subsection they relate 
 
 An RFC can include code that helps explain the design, such as interface definitions, conceptual code or example output. It doesn't include a comprehensive list of the changes to make, which is left to the plan along with the order of the steps. A mockup can be an image or a working visual prototype instead of code or text. The author chooses the medium that communicates the design best in each case.
 
-An RFC should be as short as it can be while still explaining itself, and there is no word limit. When an RFC gets long, the drafting agent checks whether it should be split into several RFCs, or whether some of its detail belongs in the plan. If so, it recommends the split and the author decides. Content is not condensed or cut only to reduce length. During review, one reviewer reads the draft without any other context and states the problem, the proposed solution and the reasons for it. Anything the reviewer can't state is rewritten.
+An RFC should be as short as it can be while still explaining itself, and there is no word limit. When an RFC gets long, the drafting agent checks whether it should be split into several RFCs, or whether some of its detail belongs in the plan. If so, it recommends the split and the author decides. Content is not condensed or cut only to reduce length.
 
 An RFC describes the benefits and costs of making the change and of not making it, and doesn't recommend whether to approve it. A claim about code or documentation links straight to the lines that support it, pinned to a commit, and each numbered marker links to an entry in References. A claim that couldn't be verified [is marked as unverified where it appears][r16:L170-L177] [[16](#ref-16)]. If the proposal depends on it, it is also listed as a cost.
 
@@ -71,7 +77,19 @@ Agents draft most of our RFCs. When the drafting agent reaches a question that t
 
 If the user isn't ready to answer a question, it stays under Open questions while the RFC is discussed in its pull request. The pull request shouldn't be merged until every question is answered. `/rfc-implement` also checks the section and doesn't start while a question remains, so that nothing undecided reaches implementation.
 
-Reviewers also need to change. At the time of writing, our code reviewer looks for [gaps that "the implementor will have to invent"][r22:L60] [[22](#ref-22)], which would lead it to ask for implementation detail. Reviewers will instead check whether a decision is missing or a contract is unclear.
+### Reviewing an RFC
+
+Before an RFC is presented to the author, agents with different tasks and different information review it in parallel:
+
+- The **cold reader** is given only the RFC, without the repository, the conversation or the sources it links to. It states the problem, the proposed solution and the reasons for it in its own words, and lists what it couldn't follow. The drafting agent compares that account with what the RFC was meant to say and rewrites what was misunderstood.
+- The **fact and design checker** has the repository, the linked sources and the web. It checks the RFC's claims against them, and looks for contradictions, missing decisions, unclear contracts and acceptance criteria that wouldn't show that the problem is solved. Every finding quotes the RFC and gives evidence.
+- The **security reviewer** runs only when the RFC has a Security section, and checks whether that section covers the risks of the design.
+
+The cold reader and the checker are separate because one must not have the context that the other needs. In a [1995 experiment on requirements documents][r66] [[66](#ref-66)], people who each searched for different kinds of fault found more than people who used a checklist or no method. Giving agents different roles isn't enough by itself: in a [study of code review][r65] [[65](#ref-65)], splitting one model into four specialists that all saw the same input gave no measurable improvement. We found no study that tests this split on design documents, so whether it finds more than the current process is [UNVERIFIED].
+
+Findings aren't counted or voted on. The agent running the review checks each one against its evidence. It fixes confirmed errors and unclear text, discards findings that are wrong, and brings every remaining design concern to the author as an open question. The review runs once. If a fix changes the design, the checker reads the changed parts again.
+
+None of the reviewers asks for implementation detail. At the time of writing, our code reviewer looks for [gaps that "the implementor will have to invent"][r22:L60] [[22](#ref-22)], which would have that effect, so the checker gets its own instructions. `/rfc-new` runs the review, and a new `/rfc-review` command runs it again on request. `/rfc-consensus-review` and the table of domain reviewers are removed. An author who wants a domain expert's opinion can still ask for one.
 
 ### RFC status
 
@@ -87,7 +105,7 @@ The file's `status` field has three values:
 
 Existing files aren't edited. The tools read Approved as Accepted and Done as Implemented. An RFC on the default branch that is still marked Draft was never approved, so the tools don't treat it as accepted. `/rfc-summary` lists it as needing a decision, and `/rfc-implement` refuses it until its status is changed to Accepted or Dropped in a pull request.
 
-This RFC is itself reviewed under the existing process, because the new one doesn't exist until it is implemented.
+This RFC is itself approved under the existing process, because the new one doesn't exist until it is implemented. Its reviewers were tried on this RFC in December 2026, before it was approved.
 
 ### Implementing an accepted RFC
 
@@ -137,7 +155,7 @@ The dependency is the largest cost. superpowers adds instructions to every sessi
 
 Accepting an RFC no longer has a separate confirmation step. Someone who merges an RFC's pull request accepts the RFC, even if they only meant to merge the document.
 
-There is also less review before the pull request. At the time of writing, [five reviewers][r14:L58-L60] [[14](#ref-14)] read the implementation steps as part of the RFC. Under this proposal only the developer reviews the plan, and documentation changes are first reviewed in the pull request.
+There is also less review before the pull request. At the time of writing, [five reviewers][r14:L58-L60] [[14](#ref-14)] read the implementation steps as part of the RFC. Under this proposal fewer agents read the RFC and may miss errors that more would have found, and no agent other than its writer reviews the plan before the developer does. The code is still reviewed by superpowers' reviewers. Documentation changes are first reviewed in the pull request.
 
 The migration affects the process document, most of the RFC skills, several agents, the hooks and [ten pages of the guide][r13] [[13](#ref-13)], and `docs/rfcs/` will contain RFCs in two formats.
 
@@ -159,11 +177,15 @@ Letting Claude edit documentation unprompted reverses an earlier change that [st
 
 **Keeping the plan in the RFC but making it shorter.** RFCs would be shorter, but the plan would still be written before implementation starts and could still go out of date.
 
+**Keeping the five identical reviewers**, for every RFC or on request. More readers may find more errors, but they share the same blind spots, and counting votes hides concerns that only one of them raises.
+
+**Adding a reviewer from another AI developer.** It may find errors that Claude misses, but every user would need an account with a second provider.
+
 **Keeping a Draft status in the file.** The status would be visible without looking at the pull request, but it has to be updated by hand and can be wrong, as described in Why.
 
 ### Related RFCs
 
-At the time of writing, [other RFCs are planned][r6] [[6](#ref-6)] that will revise the RFC workflow and how reviewers are organised. The status change described here was part of the workflow RFC and moves into this one. How `/rfc-new` creates the branch and the pull request stays with the workflow RFC, and the reviewers stay with the other. This RFC goes first so that they can use the new format. It also supersedes one approved RFC: the rule about work that contradicts an RFC covers the same problem as [`2026-05-12-post-approval-discretionary-revisions`][r2:post-approval] [[2](#ref-2)] does, so the author will [drop it][r7:L39], [naming this RFC as the reason][r7:L57-L60] [[7](#ref-7)], once this one is built.
+At the time of writing, [other RFCs are planned][r6] [[6](#ref-6)] that will revise the RFC workflow and how our agents are organised. The status change described here was part of the workflow RFC, and the review of RFCs was part of the agents RFC. Both move into this one. How `/rfc-new` creates the branch and the pull request stays with the workflow RFC, and which agent definitions the plugin keeps stays with the other. This RFC goes first so that they can use the new format. It also supersedes one approved RFC: the rule about work that contradicts an RFC covers the same problem as [`2026-05-12-post-approval-discretionary-revisions`][r2:post-approval] [[2](#ref-2)] does, so the author will [drop it][r7:L39], [naming this RFC as the reason][r7:L57-L60] [[7](#ref-7)], once this one is built.
 
 ## Open questions
 
@@ -171,7 +193,7 @@ None.
 
 ## Acceptance criteria
 
-1. Someone who hasn't followed the discussion can read a new RFC and say what the problem is, what was chosen and why. The reviewer who reads the draft without other context confirms this before the RFC is presented.
+1. Someone who hasn't followed the discussion can read a new RFC and say what the problem is, what was chosen and why. The cold reader confirms this before the RFC is presented.
 2. A reader can decide on a new RFC without reading a full list of changes or implementation steps, because it contains none. Any code in it is there to explain the design.
 3. A question still open when an RFC is presented appears under Open questions, and implementation can't start while one remains.
 4. An RFC accepted months earlier can be implemented without first correcting code or steps in it, because its plan is written against the repository as it is when work starts.
@@ -181,6 +203,7 @@ None.
 8. Anyone can tell from the repository and its open pull requests whether an RFC is a draft, accepted, implemented or dropped, and why it was dropped.
 9. Older RFCs can still be listed, implemented and used as a scope, and no tool mistakes a plan for an RFC.
 10. [A clean install of bytewyrd][r41:L414-L422] [[41](#ref-41)] brings superpowers without errors, and in a repository with `docs/rfcs/`, a request that needs design still starts an RFC.
+11. Every finding from an RFC's review is fixed, shown to be wrong, or put to the author. None is skipped because only one reviewer raised it.
 
 ## Decision log
 
@@ -346,9 +369,15 @@ Alternatives: only the architecture and how components interact. Why: these also
 **D52. An RFC can include code that explains the design, such as interface definitions and conceptual code, but not a comprehensive list of changes; mockups can be visual, and the author chooses the medium case by case** (user)
 Alternatives: code only where prose can't state a contract precisely. Why: code or a visual is sometimes the clearest way to explain a design, and what made RFCs long was listing every change.
 
+**D53. RFCs are reviewed by two or three reviewers with different tasks instead of five identical ones; this amends D16 and D37** (user)
+Alternatives: keeping the five, always or on request; one reviewer for everything; a reviewer from another AI developer. Why: copies of one model repeat each other's mistakes, and [role names alone don't help][r65] [[65](#ref-65)], so the reviewers differ in what they do and what they see.
+
+**D54. The reviewers are a cold reader, a fact and design checker, and a security reviewer when there is a Security section; findings are judged on evidence, not counted; they also replace the domain reviewers, and `/rfc-review` replaces `/rfc-consensus-review`** (agent)
+Alternatives: domain reviewers as well; no command for running the review again. Why: the checker reads the sources a domain reviewer would, and a review is worth repeating after a large change. This moves the review of RFCs here from the planned agents RFC.
+
 ## References
 
-1. <a name="ref-1"></a>verified: [`skills/rfc-process/references/rfc-process.md`][r1] [L14][r1:L14], [L55–L58][r1:L55-L58], [L78][r1:L78], [L93–L102][r1:L93-L102], [L106][r1:L106], [L112–L119][r1:L112-L119], [L134][r1:L134], [L136][r1:L136]
+1. <a name="ref-1"></a>verified: [`skills/rfc-process/references/rfc-process.md`][r1] [L14][r1:L14], [L55–L58][r1:L55-L58], [L78][r1:L78], [L93–L102][r1:L93-L102], [L106][r1:L106], [L112–L119][r1:L112-L119], [L134][r1:L134], [L136][r1:L136], [L163–L188][r1:L163-L188]
 2. <a name="ref-2"></a>measured: `awk '/^---$/{c++; next} c>=2' FILE | wc -w` for each RFC in [`docs/rfcs/`][r2]: 24 RFCs, median 9,013 words; [scaffold-and-drift's Appendix B, L391–L907][r2:appendix-b], 11,011 words. Approved and dated May 2026 in their frontmatter: [`2026-05-10-iterative-consensus-convergence`][r2:iterative], [`2026-05-12-post-approval-discretionary-revisions`][r2:post-approval] and [`2026-05-15-unify-rfc-review-markers-rename-rfc-read-reviews`][r2:unify], each at L5
 3. <a name="ref-3"></a>verified: [`skills/docs-review/SKILL.md`][r3] [L5][r3:L5], [L52–L60][r3:L52-L60], [L82][r3:L82], [L136–L142][r3:L136-L142], [L153][r3:L153], [L155][r3:L155]
 4. <a name="ref-4"></a>verified: [`hooks/hooks.json`][r4] [L3–L17][r4:L3-L17], [L3–L27][r4:L3-L27]
@@ -361,7 +390,7 @@ Alternatives: code only where prose can't state a contract precisely. Why: code 
 11. <a name="ref-11"></a>GitHub: [obra/superpowers@22f0b46 `skills/using-superpowers/SKILL.md`][r11] [L6–L8][r11:L6-L8], [L11][r11:L11], [L30][r11:L30], [L65][r11:L65]
 12. <a name="ref-12"></a>GitHub: [anthropics/claude-plugins-official@6d49181 `.claude-plugin/marketplace.json`][r12] [L3827–L3837][r12:L3827-L3837], the superpowers entry and its pinned commit
 13. <a name="ref-13"></a>measured: `git grep -li -e 'implementation spec' -e 'file structure table' -e SubagentStop -e 'compact.reminder' -e last-feature-engineer-stop -e 'docs-review.*\(approv\|seven-phase\|auto-apply\)' -e '\(approv\|seven-phase\|auto-apply\).*docs-review' 596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4 -- docs/guide` over [`docs/guide/`][r13]: ten pages, [`concepts.md`][r13:concepts], [`contributing.md`][r13:contributing], [`how-to/docs-review.md`][r13:how-to-docs-review], [`how-to/refactor.md`][r13:how-to-refactor], [`how-to/rfc-process.md`][r13:how-to-rfc-process], [`how-to/rfc-workflow.md`][r13:how-to-rfc-workflow], [`index.md`][r13:index], [`reference/hooks.md`][r13:reference-hooks], [`reference/skills.md`][r13:reference-skills] and [`tutorials/getting-started.md`][r13:tutorials-getting-started]
-14. <a name="ref-14"></a>verified: [`skills/rfc-consensus-review/SKILL.md`][r14] [L58–L60][r14:L58-L60]
+14. <a name="ref-14"></a>verified: [`skills/rfc-consensus-review/SKILL.md`][r14] [L58–L60][r14:L58-L60], [L104][r14:L104]
 15. <a name="ref-15"></a>verified: [`scripts/bytewyrd/commands/rfc_feedback_list.py`][r15] [L3–L5][r15:L3-L5]
 16. <a name="ref-16"></a>verified: [`agents/rfc-architect.md`][r16] [L50–L59][r16:L50-L59], [L154–L166][r16:L154-L166], [L170–L177][r16:L170-L177], [L190][r16:L190]
 17. <a name="ref-17"></a>measured: `grep -l` for `^## Summary$`, `^## Problem$` and `^## Decision log$` over the RFCs in [`docs/rfcs/`][r17]: all 24 have `## Summary`; one has `## Problem`, [in a code fence][r17:problem]; none has `## Decision log`
@@ -411,6 +440,9 @@ Alternatives: code only where prose can't state a contract precisely. Why: code 
 61. <a name="ref-61"></a>Exa: [Creating a permanent link to a code snippet][r61], section [Linking to Markdown][r61#linking-to-markdown]
 62. <a name="ref-62"></a>GitHub: [bytewyrd/claude-bytewyrd#119][r62], which marked `2026-11-09-scaffold-and-drift` Done
 63. <a name="ref-63"></a>verified: [`docs/rfcs/2026-05-10-ci-qa-bytewyrd-github-app.md`][r63] [L5][r63:L5]
+64. <a name="ref-64"></a>Exa: [Nine Judges, Two Effective Votes][r64], arXiv preprint, May 2026; abstract
+65. <a name="ref-65"></a>Exa: [Do Specialist Agents Help Code Verifiers?][r65], arXiv preprint, version 4, December 2026; abstract and excerpts. It measured functional bugs only
+66. <a name="ref-66"></a>Exa: [Comparing detection methods for software requirements inspections][r66], IEEE Transactions on Software Engineering, June 1995; abstract
 
 <!-- link definitions -->
 [r1]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/skills/rfc-process/references/rfc-process.md
@@ -422,6 +454,7 @@ Alternatives: code only where prose can't state a contract precisely. Why: code 
 [r1:L112-L119]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/skills/rfc-process/references/rfc-process.md?plain=1#L112-L119
 [r1:L134]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/skills/rfc-process/references/rfc-process.md?plain=1#L134
 [r1:L136]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/skills/rfc-process/references/rfc-process.md?plain=1#L136
+[r1:L163-L188]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/skills/rfc-process/references/rfc-process.md?plain=1#L163-L188
 [r2]: https://github.com/bytewyrd/claude-bytewyrd/tree/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/docs/rfcs
 [r2:post-approval]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/docs/rfcs/2026-05-12-post-approval-discretionary-revisions.md?plain=1#L5
 [r2:appendix-b]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/docs/rfcs/2026-11-09-scaffold-and-drift.md?plain=1#L391-L907
@@ -472,6 +505,7 @@ Alternatives: code only where prose can't state a contract precisely. Why: code 
 [r13:tutorials-getting-started]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/docs/guide/tutorials/getting-started.md
 [r14]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/skills/rfc-consensus-review/SKILL.md
 [r14:L58-L60]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/skills/rfc-consensus-review/SKILL.md?plain=1#L58-L60
+[r14:L104]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/skills/rfc-consensus-review/SKILL.md?plain=1#L104
 [r15]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/scripts/bytewyrd/commands/rfc_feedback_list.py
 [r15:L3-L5]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/scripts/bytewyrd/commands/rfc_feedback_list.py#L3-L5
 [r16]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/agents/rfc-architect.md
@@ -597,3 +631,6 @@ Alternatives: code only where prose can't state a contract precisely. Why: code 
 [r62]: https://github.com/bytewyrd/claude-bytewyrd/pull/119
 [r63]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/docs/rfcs/2026-05-10-ci-qa-bytewyrd-github-app.md
 [r63:L5]: https://github.com/bytewyrd/claude-bytewyrd/blob/596640fdbe45a7d0ccde09f54bb9e2615bd6cbd4/docs/rfcs/2026-05-10-ci-qa-bytewyrd-github-app.md?plain=1#L5
+[r64]: https://arxiv.org/abs/2605.29800v1
+[r65]: https://arxiv.org/abs/2511.16708v4
+[r66]: https://ieeexplore.ieee.org/document/391380/
