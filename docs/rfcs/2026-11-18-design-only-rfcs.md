@@ -2,7 +2,7 @@
 rfc: "2026-11-18-design-only-rfcs"
 title: "Design-only RFCs"
 author: "Rodrigo Kochenburger"
-status: "Approved"
+status: "Accepted"
 created: "2026-11-18"
 drop_reason: ~
 ---
@@ -108,7 +108,7 @@ The file's `status` field has three values:
 
 Existing files aren't edited. The tools read Approved as Accepted and Done as Implemented. An RFC on the default branch that is still marked Draft was never approved, so the tools don't treat it as accepted. `/rfc-summary` lists it as needing a decision, and `/rfc-implement` refuses it until its status is changed to Accepted or Dropped in a pull request.
 
-Merging this RFC's own pull request also approves it. Its status is written as Approved and not Accepted, because the tools don't recognise the new value until this RFC is implemented. The author will use `writing-plans` directly to plan its implementation, because the current `/rfc-implement` expects the plan to be in the RFC. The new reviewers were tried on this RFC in December 2026. The decision log entries from D55 on record most of what changed as a result. The RFC had been rewritten since its earlier review, so this doesn't show how the two kinds of review compare.
+This RFC already follows these rules: it is written as Accepted, and merging its pull request accepts it. The tools don't recognise that value until this RFC is implemented, so `/rfc-summary` leaves it out until then. The author will use `writing-plans` directly to plan its implementation, because the current `/rfc-implement` expects the plan to be in the RFC. The new reviewers were tried on this RFC in December 2026. The decision log entries from D55 on record most of what changed as a result. The RFC had been rewritten since its earlier review, so this doesn't show how the two kinds of review compare.
 
 ### Implementing an accepted RFC
 
@@ -448,8 +448,8 @@ Alternatives: leaving both undefined. Why: without criteria nothing would mark a
 **D70. A Security section added because of the review is read by the security reviewer, the author hears what a second cold reader misunderstood, and every automatic `/docs-review` run checks its own commits; this amends D65, D66 and D67** (agent)
 Alternatives: checking only the runs that `/rfc-implement` starts. Why: each closes a gap that the fixes from the review had left. Rule 3 also gains "when the user asks", for D59, which brings it to 287 characters and the always-on context to 1,303; this updates the lengths in D19.
 
-**D71. This RFC is approved by merging its pull request, without `/rfc-approve`, and its status is written as Approved** (user)
-Alternatives: running `/rfc-approve` before the merge; writing Accepted. Why: the merge is the approval under this proposal, and the tools in place at the time of writing don't recognise Accepted.
+**D71. This RFC follows the status rules it proposes: it is written as Accepted and accepted by merging its pull request, without `/rfc-approve`** (user)
+Alternatives: running `/rfc-approve` before the merge; writing Approved, which the tools in place at the time of writing recognise. Why: the merge is the approval under this proposal, and the file won't need another change later.
 
 ## References
 
