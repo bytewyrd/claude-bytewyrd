@@ -124,3 +124,38 @@ def test_checker_cannot_edit() -> None:
     disallowed = {t.strip() for t in str(data["disallowedTools"]).split(",")}
     assert {"Write", "Edit", "NotebookEdit"} <= disallowed
     assert data["model"] == "opus"
+
+
+SKILLS = REPO / "skills"
+
+
+def test_rfc_new_template_has_the_six_headings() -> None:
+    text = (SKILLS / "rfc-new" / "SKILL.md").read_text()
+    match = re.search(r"^```markdown\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
+    assert match, "no markdown block"
+    template = match.group(1)
+    headings = [line for line in template.split("\n") if line.startswith("## ")]
+    assert headings == [
+        "## Summary",
+        "## Why",
+        "## Proposed solution",
+        "## Open questions",
+        "## Acceptance criteria",
+        "## Decision log",
+        "## References",
+    ]
+    parsed = frontmatter.parse_rfc("rfc-new template", template.encode())
+    assert parsed.fields["status"] == "Accepted"
+    assert parsed.implemented_by == []
+
+
+def test_rfc_review_spawns_distinct_reviewers() -> None:
+    text = (SKILLS / "rfc-review" / "SKILL.md").read_text()
+    for agent in ("bytewyrd:rfc-cold-reader", "bytewyrd:rfc-checker", "bytewyrd:security-engineer"):
+        assert agent in text, agent
+    assert "five" not in text
+
+
+def test_removed_skills_are_gone() -> None:
+    assert not (SKILLS / "rfc-approve").exists()
+    assert not (SKILLS / "rfc-consensus-review").exists()
