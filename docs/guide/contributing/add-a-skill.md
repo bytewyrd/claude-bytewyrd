@@ -8,8 +8,8 @@ This guide walks through adding a new skill end-to-end.
 
 Two shapes work well:
 
-- **Inline skill** — the skill body is the prompt for the main agent. Use this for short, deterministic flows like `/rfc-summary` or `/rfc-approve` where no subagent is needed.
-- **Spawn-an-agent skill** — the skill body instructs the main agent to spawn a specialist subagent with a specific model and tool set. Use this for `/rfc-new`, `/rfc-implement`, `/refactor`, `/docs-review` — anything that benefits from a focused system prompt and a cost-tuned model.
+- **Inline skill** — the skill body is the prompt for the main agent. Use this for short, deterministic flows like `/rfc-summary` or `/rfc-drop` where no subagent is needed.
+- **Spawn-an-agent skill** — the skill body instructs the main agent to spawn a specialist subagent with a specific model and tool set. Use this for `/rfc-new`, `/rfc-review`, `/refactor`, `/docs-review` — anything that benefits from a focused system prompt and a cost-tuned model.
 
 If the work involves multi-step reasoning, file mutations, or a quality gate, prefer the spawn-an-agent shape and write the agent in `agents/<name>.md`.
 
@@ -38,7 +38,7 @@ The `description` field is what Claude Code's autoload heuristic sees. It should
 
 Use noun-first kebab-case so related skills sort together. Compare:
 
-- Good: `rfc-new`, `rfc-approve`, `rfc-implement`, `best-practices-record`, `best-practices-extract`
+- Good: `rfc-new`, `rfc-review`, `rfc-implement`, `best-practices-record`, `best-practices-extract`
 - Bad: `new-rfc`, `record-best-practice`
 
 Check `skills/` to make sure your name does not collide with an existing skill. If it does, pick a different name — Claude Code's namespace is flat per plugin.

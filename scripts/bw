@@ -3,7 +3,7 @@
 #
 #   sh scripts/bw NAME [ARGS...]
 #
-# Class A is scaffold, drift, state-touch and compact-reminder; class B is the
+# Class A is scaffold, drift and state-touch; class B is the
 # JSON helpers (rfc-* and tool-probe). The interpreter is $BYTEWYRD_PYTHON when
 # it reports 3.11 or newer, else the first of python3.15 ... python3.11 on PATH
 # (trusted by name), else python3 when it reports 3.11 or newer. With none of
@@ -27,8 +27,8 @@ name=$1
 shift
 
 case $name in
-  scaffold | drift | state-touch | compact-reminder) class=A ;;
-  rfc-braindump-append | rfc-braindump-list | rfc-braindump-remove | rfc-feedback-list | rfc-frontmatter | rfc-resolve | rfc-set-status | rfc-summary | tool-probe) class=B ;;
+  scaffold | drift | state-touch) class=A ;;
+  rfc-add-implemented-by | rfc-braindump-append | rfc-braindump-list | rfc-braindump-remove | rfc-feedback-list | rfc-frontmatter | rfc-preflight | rfc-resolve | rfc-set-status | rfc-summary | tool-probe) class=B ;;
   *)
     printf 'bw: unknown command: %s\n' "$name" >&2
     exit 1

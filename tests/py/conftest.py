@@ -1,6 +1,6 @@
 """Fixtures for the tests that run the plugin as a child process, `sh scripts/bw ...`:
 test_launcher.py, test_state_touch.py and test_hooks.py (RFC 2026-11-09-scaffold-and-drift,
-B2 and B4).
+B2 and B4); and hermetic_git, for the tests that build throwaway git repositories.
 
 None of them is autouse. A child gets an environment built here from PATH, TMPDIR and a HOME
 inside the test's directory, so the developer's BYTEWYRD_PYTHON and CLAUDE_PLUGIN_ROOT never
@@ -184,3 +184,15 @@ def run_bw(run_child):
 def stubs(tmp_path, base_env):
     """A Stubs kit in its own directory, with an empty log."""
     return Stubs(tmp_path / "stubs", base_env)
+
+
+@pytest.fixture
+def hermetic_git(tmp_path, monkeypatch):
+    """Run in TMP_PATH with the developer's git configuration and any enclosing repository kept out of
+    every git call, both the test's and the package's."""
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    for var in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.chdir(tmp_path)

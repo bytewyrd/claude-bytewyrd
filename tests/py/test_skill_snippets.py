@@ -1,4 +1,4 @@
-"""Tests for the Step 2 snippet of /rfc-approve and /rfc-drop, which reads the
+"""Tests for the Step 2 snippet of /rfc-drop, which reads the
 RFC's frontmatter with
 
     fm="$(sh "${CLAUDE_PLUGIN_ROOT}/scripts/bw" rfc-frontmatter "$RFC_PATH")" || { printf '%s\\n' "$fm"; exit 1; }
@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[2]
-SKILLS = ("rfc-approve", "rfc-drop")
+SKILLS = ("rfc-drop",)
 NEEDS = "bytewyrd: needs Python 3.11 or newer (set BYTEWYRD_PYTHON or install python3.11+)"
 
 

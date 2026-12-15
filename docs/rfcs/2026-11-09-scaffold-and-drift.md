@@ -2,7 +2,7 @@
 rfc: "2026-11-09-scaffold-and-drift"
 title: "Replace /sync with scaffold + drift"
 author: "Rodrigo Kochenburger"
-status: "Done"
+status: "Implemented"
 created: "2026-11-09"
 drop_reason: ~
 implemented_by: ["https://github.com/bytewyrd/claude-bytewyrd/pull/115", "https://github.com/bytewyrd/claude-bytewyrd/pull/117"]

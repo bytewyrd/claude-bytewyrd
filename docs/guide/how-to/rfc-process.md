@@ -1,147 +1,121 @@
 # Use the RFC process
 
-An RFC (Request for Comments) is a short design document written *before* implementation. The plugin's RFC process is built around a skill cluster that handles authoring, agent review, approval, and implementation. This guide explains the process from your perspective — when to write an RFC, how to write a good one, and what happens at each stage.
+An RFC (Request for Comments) is a short design document written *before* implementation. It explains a problem, the proposed solution and the decisions behind it, so that you can decide whether to accept the design, and so that a later reader can find out why the change was built the way it was. This guide explains the process from your perspective: when to write an RFC, what a good one looks like, and what happens at each stage.
 
-For the skill command reference (syntax for each `/rfc-*` skill), see [RFC workflow](rfc-workflow.md).
+For the syntax of each `/rfc-*` skill, see [RFC workflow](rfc-workflow.md).
 
-The full process document ships with the plugin as the `rfc-process` skill ([`skills/rfc-process/references/rfc-process.md`](../../../skills/rfc-process/references/rfc-process.md)), and Claude reads it from there, so your repository keeps no copy. A repository opts in to RFCs by having a `docs/rfcs/` directory. Project-specific extensions to the process go in its `AGENTS.md`.
+The full process ships with the plugin as the `rfc-process` skill ([`skills/rfc-process/references/rfc-process.md`](../../../skills/rfc-process/references/rfc-process.md)), and Claude reads it from there, so your repository keeps no copy. It is the only place the rules are defined; this page summarizes them. A repository opts in to RFCs by having a `docs/rfcs/` directory. Project-specific extensions to the process go in its `AGENTS.md`.
 
 ---
 
-## When to write an RFC — and when to skip it
+## When to write an RFC, and when to skip it
 
 **Write an RFC for:**
 
-- New features or capabilities that require design decisions
-- Architectural changes (module structure, data flow, infrastructure topology)
-- Migrations (tooling changes, protocol upgrades, schema changes)
-- Any work expected to take more than one focused session
-- Anything where getting it wrong would be expensive to undo
+- A new feature or capability
+- An architectural change, such as a new module structure, data flow or infrastructure layout
+- A migration of tools, protocols or schemas
+- Any other change where there is a design choice to make and record. Work expected to take more than one focused session usually has one.
 
 **Skip the RFC for:**
 
-- Bug fixes with an obvious, localized solution
-- Documentation-only changes
-- Minor config tweaks with no design trade-offs
-- Work that is directly implementing a step described in an already-approved RFC
+- A bug fix with an obvious, local solution
+- A change to documentation only
+- A small configuration change with no design trade-off
+- Work that implements an RFC that has already been accepted
 
-When in doubt, write one. A short RFC is always better than no RFC — it forces the reasoning to be explicit, and it is much cheaper to reject a design on paper than to rewrite it after implementation.
+When it isn't clear, write one.
 
-**Scope check before writing:** if your idea covers multiple independent subsystems, split it into separate RFCs. Each RFC should describe work that can be implemented and tested independently. If the subsystems must be designed together because they are tightly coupled, one RFC is fine.
-
----
-
-## The braindump-to-RFC lifecycle
-
-An idea does not have to be fully formed to capture it. The lifecycle has two entry points:
-
-### Quick capture: `/rfc-braindump`
-
-Use `/rfc-braindump <idea>` to park a rough thought in `docs/rfc-braindump.md`. No design needed — just enough to remember the idea and its motivation. An Opus agent distills your raw idea into a tight paragraph entry.
-
-When you are ready to promote a braindump entry to a full RFC, run `/rfc-new` — it lists existing braindump entries and lets you pick one.
-
-### Full RFC: `/rfc-new`
-
-Run `/rfc-new <description>` when you are ready to design. The skill handles the entire authoring and review flow and presents you a finished Draft.
+**Scope check before writing:** if your idea covers several subsystems that can be built and tested independently, write one RFC for each. Subsystems that are tightly coupled and have to be designed together belong in one RFC.
 
 ---
 
-## How to write a good RFC
+## From idea to RFC
 
-The `rfc-architect` agent writes the RFC from your description. Your job is to give it a clear description and review the output critically. Here is what makes each section strong.
+An idea that isn't ready for an RFC can be recorded with `/rfc-braindump <idea>`, which adds one entry to `docs/rfc-braindump.md`. When you start `/rfc-new` without a description, it lists the recorded ideas so you can pick one.
 
-### A strong problem statement (the Summary section)
-
-One paragraph. Answer: what is being proposed, and why. Prefer concrete statements over vague ones.
-
-Weak: "Improve the drift skill to handle more cases."
-
-Strong: "Extend `/bytewyrd:drift` with a `--json` flag that prints each finding as a JSON object. Teams that gate CI on drift need to read its output without scraping text lines."
-
-### A clear "Should we do this?"
-
-An explicit yes/no with brief rationale. This is the most skipped section and the most valuable — it forces the author to make the decision visible upfront rather than burying it in the implementation. If the answer is "no," the RFC should not exist.
-
-### A grounded Analysis / Options section
-
-Present the trade-offs between approaches and recommend one. Every claim about what a tool "can" or "cannot" do must be grounded in documentation or source evidence — the `rfc-architect` agent uses Context7 and Exa to verify claims before asserting them. If you see `[UNVERIFIED]` in a Draft RFC, it is a signal that a claim needs verification before the RFC can be approved.
-
-When two options are operationally identical, do not list them separately — present the shared option once and note the distinguishing variant. Duplicate options add noise.
-
-### A no-placeholders implementation spec
-
-The implementation spec is what the `feature-engineer` agent follows. Every step must contain what an implementer actually needs:
-
-- Exact file paths and actions (create vs. modify)
-- Concrete code blocks with actual commands and expected output
-- No "TBD", "TODO", "implement later", or "add appropriate error handling" without specifics
-
-**File structure table first.** Before listing steps, map every file that will be created or modified:
-
-```markdown
-| Action | Path | Responsibility |
-|--------|------|----------------|
-| Create | `scripts/bytewyrd/findings_json.py` | Render drift findings as JSON |
-| Modify | `scripts/bytewyrd/commands/drift.py` | Add --json flag handling to `drift()` |
-```
-
-This is where decomposition is decided. Doing it explicitly in the spec prevents the implementation agent from guessing.
+When you are ready to design, run `/rfc-new <description>`. The skill asks which model should draft the RFC, has the `rfc-architect` agent write it, asks you the questions the agent couldn't answer, reviews it and presents the result. It doesn't commit. You commit the file and open a pull request for it.
 
 ---
 
-## The Draft review cycle
+## What an RFC contains
 
-After `/rfc-new` creates the initial Draft, it immediately runs the review loop:
+An RFC has six sections, in this order, and then its references:
 
-1. The `rfc-architect` agent fills in the RFC template and dispatches domain-specific review agents in parallel (general correctness, plus security/frontend/infrastructure/database agents based on what the RFC touches).
-2. `rfc-architect` incorporates feedback and runs a self-review checklist (coverage, placeholder scan, consistency, evidence audit).
-3. `/rfc-consensus-review` runs five independent reviewer agents, synthesizes findings by consensus, auto-fixes verified bugs, and walks you through design opinions interactively.
+- **Summary:** what the RFC proposes, in one paragraph, without arguing for it.
+- **Why:** the problem and the context a reader needs to understand it.
+- **Proposed solution:** how the change will work and how it will be built, including its costs and the alternatives that were considered. If the change touches authentication, secrets, permissions, user data, outside services, third-party code or what agents may do without approval, it has a `### Security` subsection.
+- **Open questions:** what is still undecided, or the single line `None.`.
+- **Acceptance criteria:** how to verify that the problem in Why has been solved.
+- **Decision log:** every choice made while writing the RFC, and every change made to it before it is implemented, numbered `D1`, `D2` and on.
 
-You see the post-review, post-consensus version — never a raw first draft.
+An RFC doesn't contain an implementation plan: no list of every file to change and no step-by-step instructions. When the RFC is implemented, `/rfc-implement` writes a plan against the repository as it is at that time, and you approve the plan before any code is written. This keeps the RFC short enough to decide on, and means it doesn't go out of date when the code changes before implementation starts.
 
-### What the human reviews vs. what agents handle
+The proposed solution does define the RFC's contracts: anything that determines the architecture, how components interact or how a user interacts with the system, such as a file format two tools share or the commands and output of a CLI. The plan follows the contracts and doesn't choose them.
 
-**Agents handle:**
-
-- Verifying factual claims about external tools, libraries, and services
-- Catching placeholder language, missing spec steps, and type inconsistencies
-- Identifying design quality issues (consensus-based, tiered by agreement level)
-- Auto-fixing verified bugs without asking
-
-**You review:**
-
-- Whether the problem statement accurately captures what you want to solve
-- Design opinions surfaced by `/rfc-consensus-review` (presented one at a time, with RFC context)
-- Whether the implementation spec is complete enough for implementation to begin
-- The final decision to approve
-
-If you want to add feedback after reviewing the Draft, edit the RFC file directly and add `FEEDBACK:` comment lines where you want changes. Then run `/rfc-read-feedback` to have `rfc-architect` address each one.
+A good RFC is written for someone who knows the project but hasn't followed the discussion. It uses plain language and connected prose, says when a statement about the current state was true ("at the time of writing"), links each claim to the lines that support it, and marks a claim it couldn't verify `[UNVERIFIED]`. It describes the benefits and costs of making the change and of not making it, and doesn't recommend whether to accept it. The full rules are in the reference's [File format](../../../skills/rfc-process/references/rfc-process.md#file-format) and [Writing an RFC](../../../skills/rfc-process/references/rfc-process.md#writing-an-rfc) sections.
 
 ---
 
-## Approval as the human gate
+## Open questions
 
-`/rfc-approve` is the only action that moves an RFC from `Draft` to `Approved`. Only humans invoke it — agents write and review, humans approve. The skill shows you the RFC summary and waits for explicit confirmation before committing the status change.
+When the drafting agent reaches a question that your description, the code and earlier decisions don't answer, and the answer would change what gets built, it doesn't guess. It writes the question under Open questions with the options and their consequences, and `/rfc-new` asks you, up to four questions at a time. Your answer is recorded in the decision log.
 
-**What approval means:** you are satisfied that the problem statement is accurate, the implementation spec is unambiguous, and the trade-offs have been considered. The `feature-engineer` agent will follow the spec as written.
-
-**What to check before approving:**
-
-- No `FEEDBACK:` markers remain (run `/rfc-read-feedback` if there are)
-- No `[UNVERIFIED]` markers remain (the agent could not verify a factual claim; verify it before approving)
-- The file structure table is complete
-- The implementation steps contain no placeholder language
+If you aren't ready to answer a question, it stays under Open questions while the RFC is discussed in its pull request. Don't merge the pull request until every question is answered: `/rfc-implement` refuses to start while one remains.
 
 ---
 
-## Implementation and done/dropped states
+## The review
 
-After approval, `/rfc-implement` spawns the `feature-engineer` agent with the RFC as its spec. The agent follows the implementation spec exactly — it does not redesign or extend scope. If it hits an ambiguity, it surfaces the gap rather than guessing.
+Before you see the RFC, reviewers with different tasks read it in parallel:
 
-When the PR is merged, the RFC is marked `Done` and committed.
+- A **cold reader** gets only the RFC's text. It restates the problem, the solution and the reasons in its own words, and lists what it couldn't follow.
+- A **fact and design checker** has the repository, the linked sources and the web. It checks the claims and looks for contradictions, missing decisions, unclear contracts, a missing Security section and acceptance criteria that wouldn't show the problem is solved.
+- The **security reviewer** runs when the RFC has a Security section.
+- Up to two **domain specialists**, such as a database or Kubernetes agent, run if you choose them, each with a specific question. By default there are none.
 
-If you decide not to implement an RFC (superseded by a better approach, requirements changed, the problem went away), use `/rfc-drop <RFC> <reason>`. Dropped RFCs are permanent historical record — files are never deleted. The recorded reason is the audit trail for why the work was not done.
+Findings are not counted or voted on. The session checks each one against its evidence, has the drafting agent fix confirmed errors and unclear text, tells you in one line why it discarded a finding, and brings each remaining design concern to you as an open question.
+
+`/rfc-new` runs this review on a new RFC. Run `/rfc-review` to review an RFC again, for example after a large change. See the reference's [Reviewing an RFC](../../../skills/rfc-process/references/rfc-process.md#reviewing-an-rfc) section for the details.
+
+To leave a comment in the RFC yourself, add a `FEEDBACK:` line in the file where you want a change, then run `/rfc-read-feedback`. The drafting agent addresses each comment, removes the markers and logs each change in the decision log.
+
+---
+
+## Accepting an RFC
+
+An RFC is proposed in its own pull request. While that pull request is open, the RFC is a draft. **Merging the pull request accepts the RFC**, so merging is how you approve it. No other step or commit is needed, and agents never merge an RFC's pull request.
+
+Before merging, check that:
+
+- Open questions holds only `None.`
+- No `FEEDBACK:` comments remain (run `/rfc-read-feedback` if there are)
+- Each `[UNVERIFIED]` claim is acceptable, or has been checked
+- The acceptance criteria would show that the problem is solved
+
+Merging accepts the RFC even if the person merging only meant to merge the document. A repository that wants GitHub to enforce this, and not only the rule that agents don't merge, should require an approving review on its default branch.
+
+If you decide not to pursue a draft, close its pull request without merging. The discussion stays in the pull request.
+
+---
+
+## Implementing an RFC
+
+Ask Claude to implement an accepted RFC, or run `/rfc-implement <rfc>` on a feature branch. Claude doesn't start it on its own initiative. The skill:
+
+1. Checks that the RFC is accepted on the remote's default branch, that your branch has the same text of it, that no open question remains, and that no `FEEDBACK:` comment is left.
+2. Writes a plan with `superpowers:writing-plans`, with the RFC as its spec, and saves it beside the RFC as `docs/rfcs/<rfc-id>.plan.md` (later plans for the same RFC are `<rfc-id>.2.plan.md` and on). The plan states which acceptance criteria it covers and which remain.
+3. Asks you to approve the plan and to choose whether separate agents carry it out or the current session does. After that, nothing else needs your approval during the run unless the plan has to change because the RFC does.
+4. Carries out the plan, then has the security reviewer check the code when the RFC has a Security section, runs `/docs-review` on the branch's changes, and opens the pull request. The description lists the decisions made during the run, what `/docs-review` reported and anything left unresolved.
+5. Adds the pull request to the RFC's `implemented_by` field, and, when no acceptance criterion remains, sets the status to `Implemented`. Both take effect when the pull request is merged.
+
+If the work would contradict the RFC, the agents stop and tell you. The RFC is then changed in an amendment, a pull request of its own, because the change has to be accepted the same way the RFC was. See [Changing an accepted RFC](../../../skills/rfc-process/references/rfc-process.md#changing-an-accepted-rfc).
+
+---
+
+## Dropping an RFC
+
+If an accepted RFC won't be implemented, or another RFC has replaced it, run `/rfc-drop <rfc> <reason>`. It sets the status to `Dropped`, records the reason, and opens a pull request for the change. An implemented RFC can't be dropped: it stays `Implemented`, because the status records what was built. Files are never deleted, and identifiers are never reused.
 
 ---
 
@@ -149,16 +123,20 @@ If you decide not to implement an RFC (superseded by a better approach, requirem
 
 | Status | Meaning |
 |--------|---------|
-| `Draft` | Being written or under agent review; not yet human-approved |
-| `Approved` | Human-approved; implementation may begin via `/rfc-implement` |
-| `Done` | Implementation complete and merged |
-| `Dropped` | Will not be implemented; reason recorded |
+| `Accepted` | The value an RFC is written with. It takes effect when the RFC's pull request is merged. |
+| `Implemented` | The work the RFC describes is complete. `implemented_by` lists every pull request that built part of it. |
+| `Dropped` | The RFC won't be implemented, or another RFC replaced it. `drop_reason` says why. |
 
-Use `/rfc-summary` at any time to see all in-flight RFCs (Draft and Approved) grouped by status.
+There is no stored draft status: a draft is an RFC added in an open pull request. Tools treat an RFC as accepted only when it is on the remote's default branch, because the RFC's own branch already says `Accepted`.
+
+RFCs written before this process may still store `Draft`, `Approved` or `Done`. The tools read `Approved` as `Accepted` and `Done` as `Implemented`, and treat a `Draft` on the default branch as needing a decision. `/bytewyrd:drift` lists each one with its fix.
+
+Run `/rfc-summary` at any time to see accepted RFCs that aren't implemented, RFCs that need a decision, and drafts in open pull requests.
 
 ---
 
 ## Related
 
-- [RFC workflow](rfc-workflow.md) — the skill command reference (syntax and behavior for each `/rfc-*` skill).
-- [Concepts: the RFC process](../concepts.md#the-rfc-process-as-the-backbone-of-structured-work) — the mental model behind RFC-first design.
+- [RFC workflow](rfc-workflow.md): the syntax and behavior of each `/rfc-*` skill.
+- [Concepts: the RFC process](../concepts.md#the-rfc-process-as-the-backbone-of-structured-work): the mental model behind RFC-first design.
+- [The `rfc-process` reference](../../../skills/rfc-process/references/rfc-process.md): the full rules.

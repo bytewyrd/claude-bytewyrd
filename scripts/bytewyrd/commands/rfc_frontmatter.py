@@ -1,9 +1,10 @@
-"""bw rfc-frontmatter FILE: print an RFC's six frontmatter fields as JSON.
+"""bw rfc-frontmatter FILE: print an RFC's six frontmatter fields and its
+implemented_by list as JSON.
 
 It prints {"rfc": ..., "title": ..., "author": ..., "status": ..., "created":
-..., "drop_reason": ...}, the strings that frontmatter.load_frontmatter() reads from
-FILE, and exits 0. With no FILE or an empty one, or when load_frontmatter()
-fails, it prints {"error": "..."} and exits 2.
+..., "drop_reason": ..., "implemented_by": [...]}, the strings and the list
+that frontmatter.load_rfc() reads from FILE, and exits 0. With no FILE or an
+empty one, or when load_rfc() fails, it prints {"error": "..."} and exits 2.
 
 Contract: docs/rfcs/2026-11-09-scaffold-and-drift.md, Appendix B2
 ("Frontmatter parsing" and "Ports").
@@ -21,11 +22,11 @@ def run(argv: list[str]) -> int:
         jsonout.emit_error(USAGE)
         return 2
     try:
-        fields = frontmatter.load_frontmatter(path)
+        fields, implemented_by = frontmatter.load_rfc(path)
     except cli.BwError as e:
         jsonout.emit_error("rfc-frontmatter: " + str(e))
         return 2
-    jsonout.emit(fields)
+    jsonout.emit({**fields, "implemented_by": implemented_by})
     return 0
 
 

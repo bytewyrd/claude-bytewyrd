@@ -2,9 +2,9 @@
 rfc: "2026-05-12-post-approval-discretionary-revisions"
 title: "Post-Approval Discretionary Revisions Section in RFC Template"
 author: "Rodrigo Kochenburger"
-status: "Approved"
+status: "Dropped"
 created: "2026-05-12"
-drop_reason: ~
+drop_reason: "Superseded by RFC 2026-11-18-design-only-rfcs."
 ---
 
 ## Summary

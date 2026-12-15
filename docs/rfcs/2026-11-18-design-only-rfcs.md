@@ -2,9 +2,10 @@
 rfc: "2026-11-18-design-only-rfcs"
 title: "Design-only RFCs"
 author: "Rodrigo Kochenburger"
-status: "Accepted"
+status: "Implemented"
 created: "2026-11-18"
 drop_reason: ~
+implemented_by: ["https://github.com/bytewyrd/claude-bytewyrd/pull/122"]
 ---
 
 ## Summary

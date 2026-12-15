@@ -11,12 +11,12 @@ claude-bytewyrd/
 ├── .claude-plugin/
 │   ├── plugin.json              — plugin identity and hard dependencies (name, description, author, license, dependencies; deliberately no version)
 │   └── marketplace.json         — marketplace entry for self-install, and the allowance for the dependencies' marketplace
-├── agents/                      — 48 specialist subagent definitions (.md files)
+├── agents/                      — 50 specialist subagent definitions (.md files)
 ├── skills/                      — exported skills (auto-discovered)
 ├── .claude/skills/              — plugin-local maintenance skills (not exported)
 ├── hooks/
-│   ├── hooks.json               — SessionStart and SubagentStop hooks
-│   └── always-on-rules.json     — the five conventions the SessionStart hook adds to every session
+│   ├── hooks.json               — the SessionStart hook
+│   └── always-on-rules.json     — the six conventions the SessionStart hook adds to every session
 ├── scripts/
 │   ├── bw                       — POSIX-sh launcher that runs every command under Python 3.11 or newer
 │   ├── bytewyrd/                — the Python package behind the commands
@@ -81,7 +81,7 @@ The plugin uses its own RFC workflow for any change that involves design decisio
 
 The shortlist of things that are *not* RFC-worthy: typo fixes, dependency bumps, additions to `docs/BEST_PRACTICES.md` from `/best-practices-extract`, agent upstream-improvement pulls.
 
-Use `/rfc-new <description>` to start. The skill walks the full Draft → Approved → Done lifecycle. See the [`rfc-process` skill](../../skills/rfc-process/references/rfc-process.md) for the canonical process.
+Use `/rfc-new <description>` to start. The RFC goes in a pull request of its own, merging that pull request accepts it, and `/rfc-implement` plans and builds it, setting the status to `Implemented` when the work is complete. See the [`rfc-process` skill](../../skills/rfc-process/references/rfc-process.md) for the canonical process.
 
 ## Plugin packaging
 
@@ -96,6 +96,7 @@ Use `/rfc-new <description>` to start. The skill walks the full Draft → Approv
   "dependencies": [
     "github@claude-plugins-official",
     "context7@claude-plugins-official",
+    "superpowers@claude-plugins-official",
     { "name": "code-review", "marketplace": "claude-plugins-official", "version": "^1.0.1" }
   ]
 }
@@ -103,7 +104,7 @@ Use `/rfc-new <description>` to start. The skill walks the full Draft → Approv
 
 The manifest deliberately has no `version`. Claude Code reads the manifest's `version` first, and a pinned value keeps every install on its cached copy until the string changes. Without one, each commit on `main` is a new version, so users track commits. Don't add `version` back. See the versioning note at the top of [`CHANGELOG.md`](../../CHANGELOG.md).
 
-The `dependencies` make `github`, `context7` and `code-review` from the official marketplace hard requirements: installing bytewyrd installs them, and Claude Code doesn't load bytewyrd while one is missing or disabled. Only `code-review` carries a version range, since it is the only one of the three that publishes a version. `marketplace.json` lists `claude-plugins-official` under `allowCrossMarketplaceDependenciesOn`, which allows the dependencies to come from that marketplace.
+The `dependencies` make `github`, `context7`, `superpowers` and `code-review` from the official marketplace hard requirements: installing bytewyrd installs them, and Claude Code doesn't load bytewyrd while one is missing or disabled. `/rfc-implement` uses superpowers to write and carry out its plans. Only `code-review` carries a version range, since at the time of writing it is the only one of the four that publishes a version. `marketplace.json` lists `claude-plugins-official` under `allowCrossMarketplaceDependenciesOn`, which allows the dependencies to come from that marketplace.
 
 Skills under `skills/` and agents under `agents/` are auto-discovered — no array of paths is required in `plugin.json`. The plugin manifest is intentionally minimal: identity and dependencies, no behavior. Discovery does the rest.
 
@@ -127,5 +128,5 @@ The global pool flows into every project through the `best-practices` skill, aft
 - [`docs/CONTRIBUTING.md`](../CONTRIBUTING.md) — narrow dev workflow ops.
 - [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md) — system design and decisions.
 - [`rfc-process` skill](../../skills/rfc-process/references/rfc-process.md) — full RFC workflow.
-- [Hooks reference](reference/hooks.md) — the hooks the plugin ships. The checkout registers none of its own: its `.claude/settings.json` only enables the plugin's three companion plugins.
+- [Hooks reference](reference/hooks.md) — the hook the plugin ships. The checkout registers none of its own: its `.claude/settings.json` only enables three of the plugin's companion plugins: `github`, `context7` and `code-review`.
 - [Add a new skill](contributing/add-a-skill.md), [Add a new agent](contributing/add-an-agent.md) — task-oriented recipes.

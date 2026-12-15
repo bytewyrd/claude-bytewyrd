@@ -56,7 +56,7 @@ PROBE = """
 import json, sys
 sys.path.insert(0, sys.argv[1])
 from bytewyrd import __main__ as bootstrap
-assert bootstrap.main(["__main__.py", "compact-reminder"]) == 0
+assert bootstrap.main(["__main__.py", "state-touch", "probe"]) == 0
 import yaml
 print(json.dumps([yaml.__file__, yaml.__version__, yaml.__with_libyaml__]))
 """
@@ -118,11 +118,12 @@ def package_modules():
     return names
 
 
-# The modules that must never load yaml: the class-A commands, which read no
-# frontmatter, and the shared modules other than frontmatter.
+# The modules that must never load yaml: the class-A commands that read no
+# frontmatter (drift reads each RFC's status, so it is not one), and the shared
+# modules other than frontmatter.
 NO_YAML = [
     *("bytewyrd." + m for m in ("cli", "git", "fs", "detect", "seed", "jsonout")),
-    *("bytewyrd.commands." + m for m in ("scaffold", "drift", "state_touch", "compact_reminder")),
+    *("bytewyrd.commands." + m for m in ("scaffold", "state_touch")),
 ]
 
 # Imports one module, with scripts and scripts/_vendor first on sys.path as the
@@ -137,7 +138,9 @@ print(json.dumps(["bytewyrd.frontmatter" in sys.modules, "yaml" in sys.modules])
 
 def test_a_module_loads_yaml_only_when_it_imports_frontmatter(tmp_path):
     modules = package_modules()
-    assert {"bytewyrd", "bytewyrd.__main__", "bytewyrd.frontmatter", *NO_YAML} <= set(modules)
+    assert {"bytewyrd", "bytewyrd.__main__", "bytewyrd.frontmatter", "bytewyrd.commands.drift", *NO_YAML} <= set(
+        modules
+    )
     loads = {}
     for module in modules:
         proc = subprocess.run(

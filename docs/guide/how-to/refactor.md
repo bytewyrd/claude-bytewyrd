@@ -31,7 +31,7 @@ The scope hint can be:
 | A file path | That file |
 | A directory path | All files in that directory |
 | A PR or branch reference | Files changed relative to `main` |
-| An RFC identifier | Files listed in the RFC's file structure table |
+| An RFC identifier | The files named in the RFC's plans (`docs/rfcs/<rfc-id>.plan.md` and `<rfc-id>.<n>.plan.md`), or the areas its Proposed solution names when it has no plan yet. An older RFC uses the table of files in it. |
 | Free-text description (`the validation logic in user creation`) | Grep-located matching files; the agent asks if multiple candidates exist |
 
 Include any non-obvious context the agent needs:
@@ -109,4 +109,4 @@ After all approved steps, the agent returns a structured report: scope, test com
 ## Related
 
 - [Reference: Skills](../reference/skills.md) — full skill description for `/refactor`.
-- [How to run a documentation review](docs-review.md) — a parallel skill with a similar approval-gate pattern.
+- [How to run a documentation review](docs-review.md) — a parallel skill that also spawns a subagent with a phased protocol, but without an approval step.

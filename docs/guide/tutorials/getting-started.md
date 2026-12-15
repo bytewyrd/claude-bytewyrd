@@ -6,8 +6,8 @@ By the end you will have:
 
 1. The plugin installed at user scope.
 2. A project seeded with the bytewyrd files: `AGENTS.md`, a `CLAUDE.md` that imports it, a PR template, and a CI workflow.
-3. A Draft RFC drafted by `rfc-architect`, reviewed by independent critic agents.
-4. The same RFC approved by you and implemented by `feature-engineer`.
+3. An RFC written by `rfc-architect`, reviewed by independent agents, and accepted by you when you merge its pull request.
+4. The same RFC implemented from a plan you approved, in a pull request of its own.
 
 ## Prerequisites
 
@@ -22,6 +22,8 @@ Optional — nothing checks for these at session start:
 - The Exa MCP server (web search) and Firefox MCP (UI verification).
 - The [GitHub CLI](https://cli.github.com/) (`gh`).
 
+The project needs a GitHub remote named `origin` for Steps 4 and 5: an RFC is accepted by merging its pull request, and `/rfc-implement` opens a pull request with the GitHub MCP server.
+
 ## Step 1 — Install the plugin
 
 From any terminal:
@@ -33,9 +35,10 @@ claude plugin install bytewyrd@bytewyrd
 claude plugin install github@claude-plugins-official
 claude plugin install context7@claude-plugins-official
 claude plugin install code-review@claude-plugins-official
+claude plugin install superpowers@claude-plugins-official
 ```
 
-The `claude plugin` commands never register the official marketplace on their own, so that command comes first. bytewyrd depends on `github`, `context7` and `code-review` from it, and Claude Code doesn't load bytewyrd unless all three are installed and enabled. The last three commands install them explicitly, so that updates keep them resolved.
+The `claude plugin` commands never register the official marketplace on their own, so that command comes first. bytewyrd depends on `github`, `context7`, `code-review` and `superpowers` from it, and Claude Code doesn't load bytewyrd unless all four are installed and enabled. The last four commands install them explicitly, so that updates keep them resolved.
 
 Restart Claude Code if it is already running. The plugin is now available in every project you open. See [Installation](../installation.md) for project scope, following a branch or tag, and upgrading from 0.2.x.
 
@@ -91,23 +94,25 @@ In your session, run:
 /rfc-new <one-line description of your idea>
 ```
 
-The skill creates a date-based RFC file in `docs/rfcs/YYYY-MM-DD-<slug>.md`, spawns the `rfc-architect` subagent to flesh out the proposal (Opus, with research via Context7 and Exa), runs independent reviewer agents, runs the consensus-review pass, and applies any verified critical fixes automatically. When it finishes, the RFC is in `Draft` status and `rfc-architect` walks you through any remaining design decisions one at a time.
+The skill asks which model should draft the RFC (choose Opus), creates a date-based RFC file in `docs/rfcs/YYYY-MM-DD-<slug>.md`, and spawns the `rfc-architect` subagent to write it, with research via Context7 and Exa. When the agent reaches a question it can't answer from your description and the code, the skill asks you, up to four questions at a time. Then independent reviewers read the RFC: a cold reader that sees only its text, a fact and design checker, and the security reviewer if the RFC has a Security section. Confirmed errors are fixed, and any remaining design concern comes back to you as a question.
 
-If you have rough ideas you want to capture without authoring a full RFC, use `/rfc-braindump <idea>` first — entries land in `docs/rfc-braindump.md` and can be promoted later with `/rfc-new`.
+When it finishes, the skill tells you what the review fixed and which questions, if any, are still open.
 
-## Step 4 — Revise and approve the RFC
+If you have rough ideas you want to capture without writing a full RFC, use `/rfc-braindump <idea>` first. Entries go into `docs/rfc-braindump.md`, and `/rfc-new` without a description offers them.
 
-Read the Draft. You have three ways to push back before approving.
+## Step 4 — Revise and accept the RFC
+
+Read the RFC. It has six sections: Summary, Why, Proposed solution, Open questions, Acceptance criteria and Decision log. It describes the design, not the steps to build it; the plan comes later.
 
 **Targeted feedback — `/rfc-read-feedback`**
 
-Open the RFC file and add `FEEDBACK:` comments directly in the markdown wherever you want something changed:
+Add `FEEDBACK:` comments directly in the file, each on a line of its own just below the text it is about:
 
 ```markdown
-## Implementation spec
+## Proposed solution
 
-<!-- FEEDBACK: This approach couples two concerns — split the helper into its own module. -->
 The skill will write directly to the main skill file.
+FEEDBACK: This couples two concerns. Split the helper into its own module.
 ```
 
 Then run:
@@ -116,40 +121,36 @@ Then run:
 /rfc-read-feedback
 ```
 
-`rfc-architect` reads every `FEEDBACK:` marker, revises the RFC to incorporate each comment, removes the markers, and runs the self-review checklist. Repeat this cycle as many times as you need.
+`rfc-architect` addresses every `FEEDBACK:` comment, removes the markers, and records each change in the decision log. Repeat this as many times as you need.
 
-**Broader review — `/rfc-consensus-review`**
+**Another review — `/rfc-review`**
 
-If you want an independent second opinion on the whole RFC rather than targeted comments, run:
-
-```
-/rfc-consensus-review
-```
-
-This spawns five parallel reviewer agents and synthesizes their findings by consensus. Critical findings (4–5/5 reviewers agree) are auto-fixed; moderate and minor findings are presented to you as design decisions to resolve one at a time.
-
-**Approve — `/rfc-approve`**
-
-When you are satisfied with the Draft:
+After a large change, run the review again:
 
 ```
-/rfc-approve
+/rfc-review
 ```
 
-This is the **only** step in the workflow that is human-only. Agents draft and review; humans approve. The RFC's `status` frontmatter flips to `Approved` and the change is committed.
+**Accept — merge the pull request**
+
+Commit the RFC on a branch and open a pull request for it. While the pull request is open, the RFC is a draft. When Open questions holds only `None.` and you are satisfied, merge the pull request. Merging accepts the RFC: the file was written with status `Accepted`, and that status takes effect on the default branch. No other step is needed. Agents never merge an RFC's pull request.
 
 ## Step 5 — Implement the RFC
+
+Start a new branch from the updated default branch, then run:
 
 ```
 /rfc-implement
 ```
 
-This spawns the `feature-engineer` subagent with the Approved RFC as its primary spec. The agent reads the RFC, builds the change, and opens a pull request. When the PR merges (or when you mark it manually), the RFC moves to `Done`.
+The skill checks that the RFC is accepted on the default branch and has no open question or `FEEDBACK:` comment left. It then writes a plan with superpowers' `writing-plans` skill, saves it as `docs/rfcs/<rfc-id>.plan.md`, and shows it to you with the acceptance criteria it covers. Approve the plan, and choose whether separate agents or the current session carries it out.
 
-If you decide partway through that the design needs revision, stop the implementation and run `/rfc-read-feedback` to amend the RFC and re-enter the approval cycle. To retire it entirely, run:
+From there the agents work on their own until a pull request is open. They stop and ask you only if the work would contradict the RFC, or before an irreversible or security-sensitive action. At the end the skill runs `/docs-review` on the branch's changes, opens the pull request, and records it in the RFC's `implemented_by` field. If the plan covered every acceptance criterion, it also sets the RFC's status to `Implemented`. Both take effect when you merge the pull request.
+
+If the work shows that the design has to change, the RFC is changed in a pull request of its own, an amendment, which you accept by merging it. To retire an accepted RFC that won't be built, run:
 
 ```
-/rfc-drop <reason>
+/rfc-drop <rfc> <reason>
 ```
 
 ## What to do next
@@ -162,7 +163,7 @@ You now have the full loop. Here is the rest of the skill surface, organized by 
 
 **Track in-flight work**
 
-- `/rfc-summary` — list every Draft and Approved RFC at a glance (identifier, title, author, date). Read-only, runs inline.
+- `/rfc-summary` — list accepted RFCs that aren't implemented, RFCs that need a decision, and drafts in open pull requests. Read-only, runs inline.
 
 **Maintain code quality**
 
@@ -170,7 +171,7 @@ You now have the full loop. Here is the rest of the skill surface, organized by 
 
 **Keep docs in sync**
 
-- `/docs-review <scope>` — after `/rfc-implement` lands user-visible behavior, audit `docs/guide/**` for drift (broken examples, stale references, workflow changes). The scope can be an RFC identifier, a path, or `all`.
+- `/docs-review <scope>` — audit `docs/guide/**` and `README.md` for drift (broken examples, stale references, workflow changes). `/rfc-implement` runs it on the branch's changes, and Claude runs it once a change is implemented; run it yourself with an RFC identifier, a path, `branch` or `all` as the scope.
 
 **Capture learnings**
 

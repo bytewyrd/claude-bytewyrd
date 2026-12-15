@@ -1,6 +1,6 @@
 """The work tree and its index, through the git command: the top level, the
-project's name, the index entries, a blob's bytes, and whether the tree is
-dirty.
+project's name, the index entries, a blob's bytes (in the index or at a
+ref), a ref's file names, and whether the tree is dirty.
 
 Contract: docs/rfcs/2026-11-09-scaffold-and-drift.md, Appendix B2.
 """
@@ -81,20 +81,29 @@ def tracked(root: str) -> list[Entry]:
     return entries
 
 
-def blob(root: str, entry: Entry) -> bytes | None:
-    """The bytes of a regular stage-0 entry of at most 1 MiB, else None."""
-    if entry.stage != 0 or entry.mode not in ("100644", "100755"):
-        return None
+def _read_object(root: str, spec: str) -> bytes | None:
+    """The bytes of the object SPEC names when it is at most 1 MiB, else None.
+
+    The size is asked first so that a large object is never read into
+    memory; the length is checked again in case the object changed between
+    the two calls."""
     try:
-        size = _git(root, "cat-file", "-s", entry.oid)
+        size = _git(root, "cat-file", "-s", spec)
         if size.returncode != 0 or int(size.stdout) > MAX_BLOB:
             return None
-        data = _git(root, "cat-file", "blob", entry.oid)
+        data = _git(root, "cat-file", "blob", spec)
     except (cli.BwError, ValueError):
         return None
     if data.returncode != 0 or len(data.stdout) > MAX_BLOB:
         return None
     return data.stdout
+
+
+def blob(root: str, entry: Entry) -> bytes | None:
+    """The bytes of a regular stage-0 entry of at most 1 MiB, else None."""
+    if entry.stage != 0 or entry.mode not in ("100644", "100755"):
+        return None
+    return _read_object(root, entry.oid)
 
 
 def dirty(root: str) -> bool:
@@ -107,3 +116,46 @@ def dirty(root: str) -> bool:
     if proc.returncode != 0:
         raise cli.BwError("git status failed")
     return bool(proc.stdout)
+
+
+def resolves(root: str, ref: str) -> bool:
+    """True when REF names a commit."""
+    proc = _git(root, "rev-parse", "--verify", "--quiet", ref + "^{commit}")
+    return proc.returncode == 0
+
+
+def ref_blob(root: str, ref: str, path: str) -> bytes | None:
+    """The bytes of REF:PATH when it is a blob of at most 1 MiB, else None."""
+    spec = "%s:%s" % (ref, path)
+    # A tree or a submodule's commit at PATH is not an RFC's bytes, and
+    # `cat-file blob` would fail on it anyway; this says so without reading it.
+    try:
+        kind = _git(root, "cat-file", "-t", spec)
+    except cli.BwError:
+        return None
+    if kind.returncode != 0 or kind.stdout.strip() != b"blob":
+        return None
+    return _read_object(root, spec)
+
+
+def ref_names(root: str, ref: str, directory: str) -> list[str] | None:
+    """The sorted basenames of the regular files directly in REF:DIRECTORY,
+    or None when REF doesn't name a commit. A directory that isn't there
+    gives []. Raises BwError when git ls-tree fails."""
+    if not resolves(root, ref):
+        return None
+    # The trailing / makes ls-tree list the directory's entries rather than
+    # the directory itself.
+    proc = _git(root, "ls-tree", "-z", ref, "--", directory.rstrip("/") + "/")
+    if proc.returncode != 0:
+        raise cli.BwError("git ls-tree failed")
+    names: list[str] = []
+    for record in proc.stdout.split(b"\0"):
+        if not record:  # the empty record after the last NUL
+            continue
+        meta, _, path = record.partition(b"\t")
+        # Only regular files: a symlink (120000), a submodule (160000) and a
+        # subdirectory (040000) are left out.
+        if meta.split(b" ")[0] in (b"100644", b"100755"):
+            names.append(os.path.basename(os.fsdecode(path)))
+    return sorted(names)

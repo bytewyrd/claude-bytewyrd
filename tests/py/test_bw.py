@@ -1,6 +1,6 @@
 """Tests for scripts/bytewyrd (RFC 2026-11-09-scaffold-and-drift, B2, B4 and
 B5): the shared modules and detection, the bootstrap's checks and dispatch,
-and the scaffold, drift, state-touch and compact-reminder commands.
+and the scaffold, drift and state-touch commands.
 
 Detection cases build real throwaway git repositories, with the developer's
 git configuration kept out (see hermetic_git). tests/e2e/test_consumer_sim.py
@@ -24,7 +24,7 @@ import pytest
 
 from bytewyrd import __main__ as bootstrap
 from bytewyrd import cli, detect, fs, git, jsonout, seed
-from bytewyrd.commands import compact_reminder, drift, scaffold, state_touch
+from bytewyrd.commands import drift, scaffold, state_touch
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPTS = REPO / "scripts"
@@ -204,18 +204,15 @@ def test_bootstrap_puts_scripts_and_vendor_first_and_returns_the_command_exit(tm
     monkeypatch.chdir(tmp_path)
     with monkeypatch.context() as m:
         m.setattr(sys, "path", ["elsewhere"])
-        assert bootstrap.main(["__main__.py", "compact-reminder"]) == 0
+        assert bootstrap.main(["__main__.py", "state-touch", "probe"]) == 0
         assert sys.path == [str(SCRIPTS), str(SCRIPTS / "_vendor"), "elsewhere"]
 
 
 def test_bootstrap_dispatches_under_the_launcher_flags(tmp_path):
-    cmd = [sys.executable, "-I", "-S", "-B", str(MAIN), "compact-reminder"]
+    cmd = [sys.executable, "-I", "-S", "-B", str(MAIN), "state-touch", "probe"]
     proc = subprocess.run(cmd, cwd=tmp_path, capture_output=True, text=True)
     assert (proc.returncode, proc.stdout, proc.stderr) == (0, "", "")
-    (tmp_path / ".bytewyrd").mkdir()
-    (tmp_path / ".bytewyrd" / "last-feature-engineer-stop").touch()
-    proc = subprocess.run(cmd, cwd=tmp_path, capture_output=True, text=True)
-    assert (proc.returncode, proc.stdout, proc.stderr) == (0, compact_reminder.TEXT + "\n", "")
+    assert (tmp_path / ".bytewyrd" / "probe").is_file()
 
 
 # The package's __init__.py runs before the bootstrap's version check when
@@ -1208,49 +1205,6 @@ def test_state_touch_always_exits_0(error, monkeypatch, capsys):
     monkeypatch.setattr(state_touch, "run", fail)
     assert state_touch.main(["x"]) == 0
     assert capsys.readouterr().err.count("\n") == 1
-
-
-# --- compact-reminder --------------------------------------------------------
-
-
-def test_compact_reminder_text():
-    # hooks/hooks.json's compact reminder at ae97f77, asking the user to run
-    # /docs-review instead of "Consider running /docs-review" [R77].
-    assert compact_reminder.TEXT == (
-        "Post-compact reminder: a feature-engineer agent finished in the last 24 hours and "
-        "/docs-review may not yet have run. Ask the user to run /docs-review against the implemented files."
-    )
-
-
-def test_compact_reminder_prints_only_while_the_sentinel_is_under_a_day_old(tmp_path, monkeypatch, capsys):
-    monkeypatch.chdir(tmp_path)
-    remind = compact_reminder.TEXT + "\n"
-    assert compact_reminder.main([]) == 0
-    assert capsys.readouterr() == ("", "")
-    (tmp_path / ".bytewyrd").mkdir()
-    sentinel = tmp_path / ".bytewyrd" / "last-feature-engineer-stop"
-    sentinel.touch()
-    for age, want in [(0, remind), (86000, remind), (86401, ""), (-60, remind)]:
-        mtime = time.time() - age
-        os.utime(sentinel, (mtime, mtime))
-        assert compact_reminder.main([]) == 0
-        assert capsys.readouterr() == (want, ""), age
-    sentinel.unlink()
-    (tmp_path / "fresh").touch()
-    os.symlink(tmp_path / "fresh", sentinel)  # never a sentinel state-touch wrote
-    assert compact_reminder.main([]) == 0
-    assert capsys.readouterr() == ("", "")
-    sentinel.unlink()
-    sentinel.mkdir()
-    assert compact_reminder.main([]) == 0
-    assert capsys.readouterr() == ("", "")
-
-
-def test_compact_reminder_always_exits_0(monkeypatch, capsys):
-    monkeypatch.setattr(compact_reminder, "due", lambda: 1 / 0)
-    assert compact_reminder.main([]) == 0
-    assert compact_reminder.main(["--bogus"]) == 0
-    assert "usage: bw compact-reminder" in capsys.readouterr().err
 
 
 # --- seed targets ------------------------------------------------------------
@@ -2399,3 +2353,39 @@ def test_drift_quotes_diff_lines_with_control_characters(tmp_path, monkeypatch, 
     assert '  -"latin \\351"' in lines
     assert "  -fine é" in lines
     check_drift_lines(lines)
+
+
+def rfc_text(status):
+    return '---\nstatus: "%s"\n---\n# T\n' % status
+
+
+def test_drift_reports_old_rfc_statuses(tmp_path, monkeypatch, capsys):
+    repo = seeded(tmp_path / "r", monkeypatch, capsys)
+    for name, status in (
+        ("2026-01-01-a.md", "Approved"),
+        ("2026-01-02-b.md", "Done"),
+        ("2026-01-03-c.md", "Draft"),
+        ("2026-01-04-d.md", "Accepted"),
+        ("2026-01-05-e.md", "Implemented"),
+        ("2026-01-06-f.plan.md", "Done"),
+    ):
+        write(repo, "docs/rfcs/" + name, rfc_text(status))
+    code, lines = run_drift(repo, monkeypatch, capsys)
+    assert code == 0
+    assert lines[4:-1] == [
+        'warn  docs/rfcs/2026-01-01-a.md  legacy-rfc-status: status "Approved", which the tools read as Accepted',
+        '  fix: set status: "Accepted"',
+        'warn  docs/rfcs/2026-01-02-b.md  legacy-rfc-status: status "Done", which the tools read as Implemented',
+        '  fix: set status: "Implemented"',
+        'warn  docs/rfcs/2026-01-03-c.md  legacy-rfc-status: status "Draft": nobody accepted it',
+        '  fix: set status: "Accepted" if it was approved, or drop it with /bytewyrd:rfc-drop',
+    ]
+    assert lines[-1] == "result: 4 ok, 0 info, 3 warn, 0 drift (exit 0)"
+    assert run_drift(repo, monkeypatch, capsys, "--strict")[0] == 2
+
+
+def test_drift_ignores_an_unparseable_rfc(tmp_path, monkeypatch, capsys):
+    repo = seeded(tmp_path / "r", monkeypatch, capsys)
+    write(repo, "docs/rfcs/2026-01-01-a.md", "# no frontmatter\n")
+    code, lines = run_drift(repo, monkeypatch, capsys)
+    assert code == 0 and codes(lines) == []

@@ -22,6 +22,7 @@ import yaml
 
 from bytewyrd import jsonout
 from bytewyrd.commands import (
+    rfc_add_implemented_by,
     rfc_braindump_append,
     rfc_braindump_list,
     rfc_braindump_remove,
@@ -335,13 +336,13 @@ def test_feedback_list_names_a_path_that_isn_t_utf_8_with_u_fffd():
 # --- rfc-frontmatter ---------------------------------------------------------
 
 
-def test_frontmatter_prints_the_six_fields_as_jq_did(call):
+def test_frontmatter_prints_the_six_fields_and_implemented_by_as_jq_did(call):
     Path("x.md").write_text(
         '---\nrfc: "a"\ntitle: "T \\"q\\""\nauthor: A\nstatus: Draft\ncreated: 2026-01-01\ndrop_reason: ~\n---\n'
     )
     want = (
         b'{\n  "rfc": "a",\n  "title": "T \\"q\\"",\n  "author": "A",\n  "status": "Draft",\n'
-        b'  "created": "2026-01-01",\n  "drop_reason": ""\n}\n'
+        b'  "created": "2026-01-01",\n  "drop_reason": "",\n  "implemented_by": []\n}\n'
     )
     assert call(rfc_frontmatter, "x.md") == (0, want, b"")
 
@@ -404,14 +405,10 @@ def run_git(*args):
     subprocess.run(["git", *args], check=True, capture_output=True)
 
 
-@pytest.fixture
-def hermetic_git(tmp_path, monkeypatch):
-    """Keep the developer's git configuration and any enclosing repository out."""
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
-    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
-    for var in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY"):
-        monkeypatch.delenv(var, raising=False)
+def commit_all(message="x"):
+    """Stage everything here and commit it as a throwaway author."""
+    run_git("add", "-A")
+    run_git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", message)
 
 
 @pytest.fixture
@@ -420,8 +417,7 @@ def repo(hermetic_git):
     run_git("init", "-q")
     for name in ("2026-01-01-alpha", "2026-02-01-beta", "2026-03-01-gamma"):
         Path("docs/rfcs/%s.md" % name).write_text("---\nrfc: %s\n---\n" % name)
-    run_git("add", "-A")
-    run_git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x")
+    commit_all()
 
 
 def label(out):
@@ -510,6 +506,41 @@ def test_resolve_without_rfc_files_exits_1(call, hermetic_git):
     assert call(rfc_resolve) == (1, error("rfc-resolve: no RFC files under docs/rfcs/"), b"")
 
 
+def test_resolve_skips_plans_when_guessing(call, repo):
+    # The plan sorts after gamma.md, so without the skip it would be picked.
+    Path("docs/rfcs/2026-03-01-gamma.plan.md").write_text("x")
+    commit_all("plan")
+    assert label(call(rfc_resolve)[1]) == "RFC 2026-03-01-gamma (most recently dated file)"
+
+
+def test_resolve_picks_the_rfc_when_it_and_its_plan_are_both_modified(call, repo):
+    Path("docs/rfcs/2026-02-01-beta.plan.md").write_text("x")
+    commit_all("plan")
+    for path in ("docs/rfcs/2026-02-01-beta.md", "docs/rfcs/2026-02-01-beta.plan.md"):
+        with open(path, "a") as f:
+            f.write("more\n")
+    assert label(call(rfc_resolve)[1]) == "RFC 2026-02-01-beta (unique modified file)"
+
+
+def test_resolve_ignores_a_modified_plan(call, repo):
+    Path("docs/rfcs/2026-03-01-gamma.plan.md").write_text("x")
+    commit_all("plan")
+    with open("docs/rfcs/2026-03-01-gamma.plan.md", "a") as f:
+        f.write("more\n")
+    assert label(call(rfc_resolve)[1]) == "RFC 2026-03-01-gamma (most recently dated file)"
+
+
+@pytest.mark.parametrize(
+    "arg, name",
+    [
+        ("2026-03-01-gamma.plan", "2026-03-01-gamma.plan.md"),
+        ("docs/rfcs/2026-03-01-gamma.2.plan.md", "2026-03-01-gamma.2.plan.md"),
+    ],
+)
+def test_resolve_refuses_a_plan_identifier(call, repo, arg, name):
+    assert call(rfc_resolve, arg) == (2, error("rfc-resolve: %s is a plan, not an RFC" % name), b"")
+
+
 def test_resolve_names_an_identifier_that_isn_t_utf_8_with_u_fffd():
     proc = bw_run("rfc-resolve", b"caf\xe9")
     assert (proc.returncode, json.loads(proc.stdout), proc.stderr) == (
@@ -558,9 +589,9 @@ def test_set_status_rewrites_lines_as_the_bash_script_s_awk_did(call):
 @pytest.mark.parametrize(
     "lines, status, want",
     [
-        ('status: Dropped\ndrop_reason: "old"\n', "Draft", 'status: "Draft"\ndrop_reason: ~\n'),
+        ('status: Dropped\ndrop_reason: "old"\n', "Accepted", 'status: "Accepted"\ndrop_reason: ~\n'),
         ('status: Dropped\ndrop_reason: "old"\n', "Dropped", 'status: "Dropped"\ndrop_reason: "new"\n'),
-        ("status: Draft\ndrop_reason:\n", "Done", 'status: "Done"\ndrop_reason: ~\n'),
+        ("status: Draft\ndrop_reason:\n", "Implemented", 'status: "Implemented"\ndrop_reason: ~\n'),
     ],
 )
 def test_set_status_rewrites_drop_reason_lines(call, lines, status, want):
@@ -577,7 +608,7 @@ def test_set_status_reads_the_old_status_with_load_frontmatter(call, line, old):
     # The bash script's awk dropped only the double quotes: "Draft # still a
     # draft" and "'Approved'".
     Path(RFC).write_text("---\n%s\n---\n" % line)
-    code, out, _ = call(rfc_set_status, RFC, "Done")
+    code, out, _ = call(rfc_set_status, RFC, "Implemented")
     assert (code, json.loads(out)["old_status"]) == (0, old)
 
 
@@ -594,26 +625,29 @@ def test_set_status_reads_the_old_status_with_load_frontmatter(call, line, old):
 def test_set_status_without_a_status_or_a_line_to_rewrite_leaves_the_file_alone(call, text):
     Path(RFC).write_text(text)
     message = "rfc-set-status: docs/rfcs/x.md has no 'status:' line in its frontmatter"
-    assert call(rfc_set_status, RFC, "Approved") == (2, error(message), b"")
+    assert call(rfc_set_status, RFC, "Accepted") == (2, error(message), b"")
     assert Path(RFC).read_text() == text
 
 
 def test_set_status_prints_load_frontmatter_s_error(call):
     Path(RFC).write_text("# Title\n---\nstatus: Draft\n---\n")
     message = "rfc-set-status: docs/rfcs/x.md does not begin with a YAML frontmatter delimiter"
-    assert call(rfc_set_status, RFC, "Approved") == (2, error(message), b"")
+    assert call(rfc_set_status, RFC, "Accepted") == (2, error(message), b"")
 
 
 @pytest.mark.parametrize(
     "argv, message",
     [
-        ([], "usage: bw rfc-set-status <path-to-rfc.md> <Draft|Approved|Done|Dropped> [<drop-reason>]"),
-        ([RFC], "usage: bw rfc-set-status <path-to-rfc.md> <Draft|Approved|Done|Dropped> [<drop-reason>]"),
-        (["", "Done"], "usage: bw rfc-set-status <path-to-rfc.md> <Draft|Approved|Done|Dropped> [<drop-reason>]"),
-        (["missing.md", "done"], "rfc-set-status: invalid status 'done' (allowed: Draft, Approved, Done, Dropped)"),
+        ([], "usage: bw rfc-set-status <path-to-rfc.md> <Accepted|Implemented|Dropped> [<drop-reason>]"),
+        ([RFC], "usage: bw rfc-set-status <path-to-rfc.md> <Accepted|Implemented|Dropped> [<drop-reason>]"),
+        (
+            ["", "Implemented"],
+            "usage: bw rfc-set-status <path-to-rfc.md> <Accepted|Implemented|Dropped> [<drop-reason>]",
+        ),
+        (["missing.md", "done"], "rfc-set-status: invalid status 'done' (allowed: Accepted, Implemented, Dropped)"),
         (["missing.md", "Dropped"], "rfc-set-status: drop_reason is required when status=Dropped"),
         (["missing.md", "Dropped", ""], "rfc-set-status: drop_reason is required when status=Dropped"),
-        (["missing.md", "Done", "why"], "rfc-set-status: drop_reason is only allowed when status=Dropped"),
+        (["missing.md", "Implemented", "why"], "rfc-set-status: drop_reason is only allowed when status=Dropped"),
         (["missing.md", "Dropped", "a\nb"], "rfc-set-status: file not found: missing.md"),
         (
             ["docs/rfcs/none.md", "Dropped", "a\nb"],
@@ -629,10 +663,10 @@ def test_set_status_checks_in_the_bash_script_s_order(call, argv, message):
     assert Path(RFC).read_text() == "---\nstatus: Draft\n---\n"
 
 
-def test_set_status_approves_a_draft_in_place(call):
+def test_set_status_accepts_a_draft_in_place(call):
     Path(RFC).write_text('---\nrfc: "x"\nstatus: "Draft"\ndrop_reason: ~\n---\n\n## Summary\n')
-    assert call(rfc_set_status, RFC, "Approved") == (0, status_set("Draft", "Approved"), b"")
-    assert Path(RFC).read_text() == '---\nrfc: "x"\nstatus: "Approved"\ndrop_reason: ~\n---\n\n## Summary\n'
+    assert call(rfc_set_status, RFC, "Accepted") == (0, status_set("Draft", "Accepted"), b"")
+    assert Path(RFC).read_text() == '---\nrfc: "x"\nstatus: "Accepted"\ndrop_reason: ~\n---\n\n## Summary\n'
 
 
 @pytest.mark.parametrize(
@@ -667,7 +701,7 @@ def test_set_status_writes_a_reason_s_bytes_as_given():
 
 
 def test_set_status_names_a_file_that_isn_t_utf_8_with_u_fffd():
-    proc = bw_run("rfc-set-status", b"caf\xe9.md", "Approved")
+    proc = bw_run("rfc-set-status", b"caf\xe9.md", "Accepted")
     assert (proc.returncode, json.loads(proc.stdout), proc.stderr) == (
         2,
         {"error": "rfc-set-status: file not found: caf\ufffd.md"},
@@ -681,8 +715,71 @@ def test_set_status_reports_a_failed_write_as_a_json_error(call):
     Path(RFC).write_text("---\nstatus: Draft\n---\n")
     Path(RFC).chmod(0o444)
     message = "rfc-set-status: Permission denied: docs/rfcs/x.md"
-    assert call(rfc_set_status, RFC, "Approved") == (2, error(message), b"")
+    assert call(rfc_set_status, RFC, "Accepted") == (2, error(message), b"")
     assert Path(RFC).read_text() == "---\nstatus: Draft\n---\n"
+
+
+@pytest.mark.parametrize("stored", ["Implemented", "Done"])
+def test_set_status_refuses_to_drop_an_implemented_rfc(call, stored):
+    text = '---\nrfc: "x"\nstatus: "%s"\ndrop_reason: ~\n---\n' % stored
+    Path(RFC).write_text(text)
+    message = "rfc-set-status: docs/rfcs/x.md is implemented; an implemented RFC stays Implemented"
+    assert call(rfc_set_status, RFC, "Dropped", "why") == (2, error(message), b"")
+    assert Path(RFC).read_text() == text
+
+
+@pytest.mark.parametrize("new", ["Draft", "Approved", "Done"])
+def test_set_status_refuses_the_old_values(call, new):
+    Path(RFC).write_text("---\nstatus: Draft\n---\n")
+    message = "rfc-set-status: invalid status '%s' (allowed: Accepted, Implemented, Dropped)" % new
+    assert call(rfc_set_status, RFC, new) == (2, error(message), b"")
+    assert Path(RFC).read_text() == "---\nstatus: Draft\n---\n"
+
+
+# --- rfc-add-implemented-by --------------------------------------------------
+
+
+def implemented_by(urls):
+    return (
+        '{\n  "file": "docs/rfcs/x.md",\n  "implemented_by": %s\n}\n' % json.dumps(urls, indent=2).replace("\n", "\n  ")
+    ).encode()
+
+
+def test_add_implemented_by_inserts_then_appends_then_is_idempotent(call):
+    head = '---\nrfc: "x"\nstatus: "Accepted"\ndrop_reason: ~\n'
+    Path(RFC).write_text(head + "---\nbody\n")
+    assert call(rfc_add_implemented_by, RFC, "u1") == (0, implemented_by(["u1"]), b"")
+    assert Path(RFC).read_text() == head + 'implemented_by: ["u1"]\n---\nbody\n'
+    assert call(rfc_add_implemented_by, RFC, "u2") == (0, implemented_by(["u1", "u2"]), b"")
+    assert Path(RFC).read_text() == head + 'implemented_by: ["u1", "u2"]\n---\nbody\n'
+    before = Path(RFC).read_bytes()
+    assert call(rfc_add_implemented_by, RFC, "u1") == (0, implemented_by(["u1", "u2"]), b"")
+    assert Path(RFC).read_bytes() == before
+
+
+def test_add_implemented_by_refuses_a_block_list(call):
+    text = '---\nrfc: "x"\nstatus: "Accepted"\nimplemented_by:\n  - u1\n---\n'
+    Path(RFC).write_text(text)
+    message = "rfc-add-implemented-by: docs/rfcs/x.md: implemented_by must be a one-line list"
+    assert call(rfc_add_implemented_by, RFC, "u2") == (2, error(message), b"")
+    assert Path(RFC).read_text() == text
+
+
+USAGE_ADD = "usage: bw rfc-add-implemented-by <path-to-rfc.md> <pull-request-url>"
+
+
+@pytest.mark.parametrize(
+    "argv, message",
+    [
+        ([], USAGE_ADD),
+        ([RFC], USAGE_ADD),
+        (["x.md", ""], USAGE_ADD),
+        (["missing.md", "a\nb"], "rfc-add-implemented-by: the pull request URL must not contain newlines"),
+        (["missing.md", "u"], "rfc-add-implemented-by: file not found: missing.md"),
+    ],
+)
+def test_add_implemented_by_errors(call, argv, message):
+    assert call(rfc_add_implemented_by, *argv) == (2, error(message), b"")
 
 
 # --- rfc-summary -------------------------------------------------------------
@@ -696,17 +793,17 @@ def test_summary_prints_rows_and_warnings_as_jq_did(call):
     write_rfc("b.md", "rfc: b\ntitle: B\nauthor: A\nstatus: Done\ncreated: 2026-02-01\n")
     write_rfc("a.md", 'rfc: a\ntitle: "T"\nauthor: A\nstatus: Draft\ncreated: 2026-01-01\n')
     write_rfc("c.md", "rfc: c\nstatus: Pending\n")
-    row = '    {\n      "status": "%s",\n      "created": "%s",\n      "rfc": "%s",\n      "title": "%s",\n      "author": "A"\n    }'
-    want = '{\n  "rfcs": [\n%s,\n%s\n  ],\n  "warnings": [\n    "%s"\n  ]\n}\n' % (
-        row % ("Draft", "2026-01-01", "a", "T"),
-        row % ("Done", "2026-02-01", "b", "B"),
+    row = '    {\n      "status": "%s",\n      "stored_status": "%s",\n      "created": "%s",\n      "rfc": "%s",\n      "title": "%s",\n      "author": "A",\n      "implemented_by": []\n    }'
+    want = '{\n  "ref": null,\n  "rfcs": [\n%s,\n%s\n  ],\n  "warnings": [\n    "%s"\n  ]\n}\n' % (
+        row % ("Draft", "Draft", "2026-01-01", "a", "T"),
+        row % ("Implemented", "Done", "2026-02-01", "b", "B"),
         'Warning: docs/rfcs/c.md — unrecognized status \\"Pending\\"; skipping.',
     )
     assert call(rfc_summary) == (0, want.encode(), b"")
 
 
 def test_summary_of_no_rfcs_is_empty(call):
-    assert call(rfc_summary) == (0, b'{\n  "rfcs": [],\n  "warnings": []\n}\n', b"")
+    assert call(rfc_summary) == (0, b'{\n  "ref": null,\n  "rfcs": [],\n  "warnings": []\n}\n', b"")
 
 
 def test_summary_sorts_by_created_then_rfc_and_keeps_file_order_for_ties(call):
@@ -727,7 +824,17 @@ def test_summary_takes_each_field_as_jq_r_gave_it(call):
         "a.md", 'rfc: "a\\n\\n"\nstatus: "Done\\n"\ntitle: |\n  Block\ncreated: "2026\\x00-01"\nauthor: "x\\ny"\n'
     )
     rows = json.loads(call(rfc_summary)[1])["rfcs"]
-    assert rows == [{"status": "Done", "created": "2026-01", "rfc": "a", "title": "Block", "author": "x\ny"}]
+    assert rows == [
+        {
+            "status": "Implemented",
+            "stored_status": "Done",
+            "created": "2026-01",
+            "rfc": "a",
+            "title": "Block",
+            "author": "x\ny",
+            "implemented_by": [],
+        }
+    ]
 
 
 def test_summary_leaves_out_with_a_warning(call):
@@ -742,6 +849,7 @@ def test_summary_leaves_out_with_a_warning(call):
     code, out, err = call(rfc_summary)
     assert (code, err) == (0, b"")
     assert json.loads(out) == {
+        "ref": None,
         "rfcs": [],
         "warnings": [
             "Warning: docs/rfcs/a.md — frontmatter incomplete; skipping.",
@@ -762,8 +870,88 @@ def test_summary_names_a_file_that_isn_t_utf_8_with_u_fffd():
     except OSError:
         pytest.skip("this filesystem refuses a name that isn't UTF-8")
     proc = bw_run("rfc-summary")
-    want = {"rfcs": [], "warnings": ["Warning: docs/rfcs/caf\ufffd.md — frontmatter unparseable; skipping."]}
+    want = {
+        "ref": None,
+        "rfcs": [],
+        "warnings": ["Warning: docs/rfcs/caf\ufffd.md — frontmatter unparseable; skipping."],
+    }
     assert (proc.returncode, json.loads(proc.stdout), proc.stderr) == (0, want, b"")
+
+
+def test_summary_maps_old_statuses_and_keeps_the_stored_one(call):
+    for name, status in (("a.md", "Approved"), ("b.md", "Done"), ("c.md", "Draft"), ("d.md", "Pending")):
+        write_rfc(name, "rfc: %s\nstatus: %s\ncreated: 2026-01-01\n" % (name[0], status))
+    code, out, err = call(rfc_summary)
+    data = json.loads(out)
+    assert (code, err) == (0, b"")
+    assert [(r["status"], r["stored_status"]) for r in data["rfcs"]] == [
+        ("Accepted", "Approved"),
+        ("Implemented", "Done"),
+        ("Draft", "Draft"),
+    ]
+    assert data["warnings"] == ['Warning: docs/rfcs/d.md \u2014 unrecognized status "Pending"; skipping.']
+
+
+def test_summary_skips_plans(call):
+    write_rfc("a.md", "rfc: a\nstatus: Accepted\n")
+    write_rfc("a.plan.md", "rfc: a-plan\nstatus: Accepted\n")
+    data = json.loads(call(rfc_summary)[1])
+    assert [r["rfc"] for r in data["rfcs"]] == ["a"]
+    assert data["warnings"] == []
+
+
+def test_summary_reports_implemented_by(call):
+    write_rfc("a.md", 'rfc: a\nstatus: Accepted\nimplemented_by: ["u1"]\n')
+    assert json.loads(call(rfc_summary)[1])["rfcs"][0]["implemented_by"] == ["u1"]
+
+
+def test_summary_reads_a_ref(call, hermetic_git):
+    run_git("init", "-q")
+    write_rfc("a.md", "rfc: a\nstatus: Accepted\ncreated: 2026-01-01\n")
+    commit_all()
+    write_rfc("a.md", "rfc: a\nstatus: Dropped\ncreated: 2026-01-01\n")
+    write_rfc("b.md", "rfc: b\nstatus: Accepted\ncreated: 2026-01-02\n")
+    code, out, err = call(rfc_summary, "--ref", "HEAD")
+    data = json.loads(out)
+    assert (code, err) == (0, b"")
+    assert data["ref"] == "HEAD"
+    assert [(r["rfc"], r["status"]) for r in data["rfcs"]] == [("a", "Accepted")]
+    assert list(data)[0] == "ref"
+
+
+def test_summary_of_a_ref_skips_plans(call, hermetic_git):
+    run_git("init", "-q")
+    write_rfc("a.md", "rfc: a\nstatus: Accepted\ncreated: 2026-01-01\n")
+    write_rfc("a.plan.md", "rfc: a-plan\nstatus: Accepted\ncreated: 2026-01-01\n")
+    commit_all()
+    data = json.loads(call(rfc_summary, "--ref", "HEAD")[1])
+    assert ([r["rfc"] for r in data["rfcs"]], data["warnings"]) == (["a"], [])
+
+
+def test_summary_of_a_ref_warns_about_a_blob_it_can_t_read(call, hermetic_git):
+    run_git("init", "-q")
+    write_rfc("a.md", "rfc: a\nstatus: Accepted\n" + "x: y\n" * (1 << 18))  # over 1 MiB
+    commit_all()
+    data = json.loads(call(rfc_summary, "--ref", "HEAD")[1])
+    assert (data["rfcs"], data["warnings"]) == ([], ["Warning: docs/rfcs/a.md — can't be read; skipping."])
+
+
+def test_summary_of_a_ref_without_docs_rfcs_is_empty(call, hermetic_git):
+    run_git("init", "-q")
+    Path("x.txt").write_text("x")
+    commit_all()
+    assert call(rfc_summary, "--ref", "HEAD") == (
+        0,
+        b'{\n  "ref": "HEAD",\n  "rfcs": [],\n  "warnings": []\n}\n',
+        b"",
+    )
+
+
+def test_summary_errors(call, repo):
+    usage = error("usage: bw rfc-summary [--ref <ref>]")
+    assert call(rfc_summary, "--ref") == (2, usage, b"")
+    assert call(rfc_summary, "x") == (2, usage, b"")
+    assert call(rfc_summary, "--ref", "nope") == (2, error("rfc-summary: cannot read nope"), b"")
 
 
 def test_summary_without_docs_rfcs_is_an_error_naming_the_directory(call):

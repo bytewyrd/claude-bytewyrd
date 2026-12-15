@@ -1,4 +1,4 @@
-<!-- bytewyrd:scaffold v1 tpl=CLAUDE.md:96fff00d5f06 plugin=bbef72e2bec6 -->
+<!-- bytewyrd:scaffold v1 tpl=CLAUDE.md:45f9e083c0f6 plugin=19f775f9f80a -->
 @AGENTS.md
 
 ## Claude Code
@@ -6,9 +6,10 @@
 - The bytewyrd plugin loads this workflow's conventions at session start. It needs Python 3.11 or newer on `PATH`, or in `BYTEWYRD_PYTHON`. Install it once per machine:
   `claude plugin marketplace add anthropics/claude-plugins-official`, then
   `claude plugin marketplace add bytewyrd/claude-bytewyrd`, then `claude plugin install bytewyrd@bytewyrd`.
-  Install its dependencies explicitly too, so updates keep them resolved: `claude plugin install github@claude-plugins-official`, and the same for `context7` and `code-review`.
+  Install its dependencies explicitly too, so updates keep them resolved: `claude plugin install github@claude-plugins-official`, and the same for `context7`, `code-review` and `superpowers`.
 - Plugin skills are namespaced, for example `/bytewyrd:rfc-new` and `/bytewyrd:drift`.
 - Open decisions are asked with AskUserQuestion.
+- superpowers keeps its own specs and plans in ~/.claude/superpowers/<project>/, <project> being the repository root's absolute path with each character other than a letter or digit turned into -; docs/ holds only RFCs and their plans. With docs/rfcs/, start design with /bytewyrd:rfc-new, not superpowers' brainstorming.
 
 ## Agent delegation
 
@@ -33,13 +34,7 @@ Default to `haiku` unless the task clearly requires more. Err on the side of che
 
 ### Plugin hooks
 
-`hooks/hooks.json` declares three hooks, which run in every project where the plugin is enabled:
-
-- **Always-on rules** (`SessionStart`, matcher `startup|clear|compact`): `cat` prints `hooks/always-on-rules.json`, whose `additionalContext` adds the five workflow conventions to the session. It needs no Python. CI caps that context at 2,000 characters, and the rules change only by reviewed PR.
-- **Compact reminder** (`SessionStart`, matcher `compact`): `scripts/bw compact-reminder` reminds Claude to ask the user to run `/docs-review` while `.bytewyrd/last-feature-engineer-stop` is under a day old.
-- **SubagentStop reminder** (matcher `(^|:)feature-engineer$`): when a `feature-engineer` subagent finishes, `scripts/bw state-touch last-feature-engineer-stop` writes the sentinel the compact reminder reads. The hook also runs an `echo` with the reminder text, but Claude Code doesn't add a SubagentStop hook's plain-text output to Claude's context, so the sentinel is what does the work. `/docs-review` removes it with `state-touch --rm`.
-
-The two `scripts/bw` commands need Python 3.11 or newer and end in `|| true`, so without it they print one stderr line and the hook still exits 0. Hooks run outside the sandbox, so `state-touch`, the only writer into `.bytewyrd/`, refuses symlinks. `tests/py/test_hooks.py` runs each hook's command string from `hooks.json`.
+`hooks/hooks.json` declares one hook, which runs in every project where the plugin is enabled: the **always-on rules** (`SessionStart`, matcher `startup|clear|compact`). `cat` prints `hooks/always-on-rules.json`, whose `additionalContext` adds the six workflow conventions to the session. It needs no Python and exits 0. CI caps that context at 2,000 characters, and the rules change only by reviewed PR. `tests/py/test_hooks.py` runs the hook's command string from `hooks.json`.
 
 When you add a skill or agent that depends on a specific external tool, add a probe to the skill body (the in-skill pattern used by `best-practices-extract`) and handle a missing tool there.
 
@@ -65,16 +60,15 @@ The skill enforces a six-phase protocol: pre-flight (resolve scope, discover tes
 
 ### Considering /docs-review
 
-Ask the user to run `/docs-review <scope-hint>` when:
+Once a change is implemented, before its pull request is ready to merge, run `/docs-review --auto` on the branch's changes (always-on rule 6); `/rfc-implement` does this itself before it opens its pull request. The user can still start `/docs-review <scope-hint>` themselves, for example when:
 
-- A `/rfc-implement` just landed user-visible changes (a new skill, an agent change, a new flag, a new workflow) — check whether `docs/guide/**` needs updates to match.
 - The docs-agent definition has improved — re-audit `docs/guide/**` with the updated checks.
 - A user reports a tutorial does not work, a how-to guide references a missing flag, or a reference page is out of date.
 - Before a release — sweep `docs/guide/**` to confirm no broken examples or stale references ship to users.
 
 `/docs-review` spawns the `docs-agent` subagent on Sonnet. It is scoped to `docs/guide/**`, the contributor section, and `README.md` (project-owned) — it never touches `docs/ARCHITECTURE.md`, `docs/CONTRIBUTING.md`, `docs/BEST_PRACTICES.md`, `docs/project-brief.md`, or anything under `docs/rfcs/`. Those files have separate owners.
 
-The skill enforces a seven-phase protocol: resolve scope → coverage audit → drift detection → plan → **approval gate** → apply → report. The approval gate stops the subagent before any mutation; review the plan, approve specific findings, and the subagent applies them one commit at a time.
+The skill runs a six-phase protocol: resolve scope → coverage audit → drift detection → plan → apply → report. There is no approval step: the subagent applies the fixes it may make one commit at a time, and the report lists the plan and everything it didn't fix. With `--auto`, which Claude passes when it starts the skill itself, it reviews only the branch's changes, edits only `docs/guide/**`, and reports `README.md` problems and missing pages without changing them.
 
 ### Session end
 

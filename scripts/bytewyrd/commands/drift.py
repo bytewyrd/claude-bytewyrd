@@ -2,10 +2,12 @@
 
 Each seed target is compared with the plugin's current template through the
 stamp on its line 1; ci.yml's lang-ci calls are checked against the
-template's one pinned commit; and the known 0.2.x /sync artifacts are listed,
-each with the fix to apply. It is deterministic and read-only: every file is
-read with CRs stripped and decoded as UTF-8 with surrogateescape, diffs are
-made in memory, and nothing is ever written.
+template's one pinned commit; the known 0.2.x /sync artifacts are listed,
+each with the fix to apply; and each RFC in docs/rfcs/ whose status is still
+Draft, Approved or Done is reported (plans are never read). It is
+deterministic and read-only: every file but an RFC is read with CRs stripped
+and decoded as UTF-8 with surrogateescape, diffs are made in memory, and
+nothing is ever written.
 
 Output lines are `<ok|info|warn|drift>  <path>[  <code>: <detail>]`, then any
 `  fix: ...` lines and lines indented two spaces, then the footer
@@ -25,7 +27,7 @@ import re
 import sys
 from typing import NamedTuple
 
-from bytewyrd import cli, detect, fs, git, seed
+from bytewyrd import cli, detect, frontmatter, fs, git, rfcs, seed
 
 SEVERITIES: tuple[str, ...] = ("ok", "info", "warn", "drift")
 
@@ -96,6 +98,16 @@ FIX_CLAUDE_LEGACY: tuple[str, ...] = (
     "rfc-process skill and best-practices library cover them" % OWNED_H2S,
     "move every other H2 to AGENTS.md, or into CLAUDE.md if it is Claude-only, then git rm CLAUDE.legacy.md",
 )
+
+# The RFC statuses that the tools no longer write: the detail and the fix for each.
+RFC_STATUS: dict[str, tuple[str, str]] = {
+    "Approved": ('status "Approved", which the tools read as Accepted', 'set status: "Accepted"'),
+    "Done": ('status "Done", which the tools read as Implemented', 'set status: "Implemented"'),
+    "Draft": (
+        'status "Draft": nobody accepted it',
+        'set status: "Accepted" if it was approved, or drop it with /bytewyrd:rfc-drop',
+    ),
+}
 
 MISSING: dict[str, str] = {
     seed.AGENTS_MD.path: "no AGENTS.md at the top of the work tree",
@@ -452,6 +464,25 @@ def check_legacy(ctx: Context) -> list[Finding]:
     return findings
 
 
+def check_rfc_statuses(ctx: Context) -> list[Finding]:
+    """legacy-rfc-status: each RFC whose stored status is Draft, Approved or
+    Done. Plans are never read, since rfcs.rfc_names() leaves them out. A
+    file whose frontmatter can't be read is skipped without a finding; that
+    includes an RFC with CRLF line ends, because load_rfc() reads the file
+    as it is and doesn't strip CRs the way the rest of drift does."""
+    findings: list[Finding] = []
+    for name in rfcs.rfc_names(os.path.join(ctx.root, rfcs.RFCS)):
+        rel = rfcs.RFCS + "/" + name
+        try:
+            status = frontmatter.load_rfc(os.path.join(ctx.root, rel)).fields.get("status", "")
+        except (cli.BwError, OSError):
+            continue
+        if status in RFC_STATUS:
+            detail, fix = RFC_STATUS[status]
+            findings.append(Finding("warn", cli.quote(rel), "legacy-rfc-status", detail, (fix,)))
+    return findings
+
+
 def check_skipped(ctx: Context, ci_template: str | None) -> list[Finding]:
     """ci-skipped: with a caller-stamped ci.yml, each SKIPPED manifest on its path."""
     if ci_template != seed.CI_CALLER:
@@ -477,6 +508,7 @@ def check(root: str) -> list[Finding]:
         if target is seed.CI_YML and stamp is not None:
             ci_template = stamp[0]
     findings.extend(check_legacy(ctx))
+    findings.extend(check_rfc_statuses(ctx))
     findings.extend(check_skipped(ctx, ci_template))
     return findings
 

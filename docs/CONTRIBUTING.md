@@ -39,7 +39,7 @@ claude plugin marketplace add ./ --scope local
 claude plugin install bytewyrd --scope local
 ```
 
-The first line registers the official marketplace, which the `claude plugin` commands never do on their own. The plugin's three dependencies, `github`, `context7` and `code-review`, install from there, and without them the plugin doesn't load.
+The first line registers the official marketplace, which the `claude plugin` commands never do on their own. The plugin's four dependencies, `github`, `context7`, `code-review` and `superpowers`, install from there, and without them the plugin doesn't load.
 
 Then restart Claude Code. The plugin is now active in all your sessions from this directory.
 

@@ -2,9 +2,9 @@
 rfc: "2026-05-10-iterative-consensus-convergence"
 title: "Iterative Consensus Convergence in /rfc-consensus-review"
 author: "Rodrigo Kochenburger"
-status: "Approved"
+status: "Dropped"
 created: "2026-05-10"
-drop_reason: ~
+drop_reason: "Superseded by RFC 2026-11-18-design-only-rfcs."
 ---
 
 ## Summary

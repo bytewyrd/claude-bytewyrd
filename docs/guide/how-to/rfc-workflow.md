@@ -1,8 +1,8 @@
-# RFC workflow — skill command reference
+# RFC workflow: skill command reference
 
-The plugin ships eight skills that cover the complete RFC lifecycle, from quick idea capture through implementation and archival. Each section below is a task recipe — one skill, one job.
+The plugin ships seven skills for the RFC lifecycle, from recording an idea to implementing or dropping an RFC. Each section below is a task recipe: one skill, one job.
 
-For the full RFC process (when to write an RFC, what makes a good one, how review cycles work from the outside), see [docs/guide/how-to/rfc-process.md](rfc-process.md).
+For the RFC process itself (when to write an RFC, what it contains, how review and acceptance work), see [Use the RFC process](rfc-process.md).
 
 ---
 
@@ -10,15 +10,15 @@ For the full RFC process (when to write an RFC, what makes a good one, how revie
 
 **Skill:** `/rfc-braindump <idea>`
 
-Use this when you have a raw thought that is not yet ready to become a full RFC. The skill uses an Opus agent with extended thinking to distill your idea into a tightly-written paragraph entry and appends it to `docs/rfc-braindump.md`.
+Use this when you have an idea that isn't ready for a full RFC. The skill has an Opus agent turn your idea into a short paragraph and appends it to `docs/rfc-braindump.md`.
 
-Nothing is designed at this stage — the braindump is a lightweight parking lot. Ideas stay there until you are ready to promote one to a full RFC with `/rfc-new`.
+Nothing is designed at this stage. Ideas stay there until you promote one with `/rfc-new`.
 
 ```
 /bytewyrd:rfc-braindump Add a --json flag to the drift skill so teams can parse its findings
 ```
 
-The skill asks one clarifying question if your idea is too vague, then confirms the entry added.
+The skill asks one clarifying question if your idea is too vague, then confirms the entry it added.
 
 ---
 
@@ -26,23 +26,39 @@ The skill asks one clarifying question if your idea is too vague, then confirms 
 
 **Skill:** `/rfc-new <description>`
 
-Creates a new RFC, runs agent review, runs consensus review, fixes any critical findings, and presents a finished Draft for your review.
+Creates a new RFC, has the drafting agent write it, asks you the questions it can't answer, reviews it and presents it to you.
 
-If you do not pass a description, the skill lists any existing braindump entries so you can promote one directly.
+If you don't pass a description, the skill lists the entries in `docs/rfc-braindump.md` so you can promote one.
 
 ```
 /bytewyrd:rfc-new Add a --json flag to the drift skill
 ```
 
-What happens under the hood (you do not need to manage this):
+What happens:
 
-1. A dated file is created at `docs/rfcs/YYYY-MM-DD-<kebab-title>.md` with status `Draft`.
-2. The `rfc-architect` agent (Opus) fills in the full RFC from your description and project context.
-3. Domain-specific review agents run in parallel and feed back to `rfc-architect`.
-4. `/rfc-consensus-review` runs: five independent reviewers synthesize findings. Verified bugs are auto-fixed; design opinions are walked through with you interactively.
-5. The RFC is presented to you in `Draft` status.
+1. The skill asks which model drafts the RFC: Opus, the default, or Claude Fable 5 for an unusually hard RFC.
+2. A dated file is created at `docs/rfcs/YYYY-MM-DD-<kebab-title>.md`, with status `Accepted`. The status takes effect only when the RFC's pull request is merged.
+3. The `rfc-architect` agent writes the RFC from your description and the project's context. Questions it can't answer go under Open questions, and the skill asks you them, up to four at a time.
+4. The review runs, as `/rfc-review` describes below.
+5. The skill tells you what the review fixed, which findings it discarded and why, and which questions are still open.
 
-The RFC is not approved until you explicitly run `/rfc-approve`.
+The skill doesn't commit. Commit the RFC on a branch and open a pull request for it. Merging that pull request accepts the RFC.
+
+---
+
+## Review an RFC again
+
+**Skill:** `/rfc-review [RFC]`
+
+Runs the same review `/rfc-new` runs: a cold reader that sees only the RFC's text, a fact and design checker, the security reviewer when the RFC has a Security section, and up to two domain specialists you choose, each with a specific question. They run in parallel.
+
+```
+/bytewyrd:rfc-review 2026-05-10-my-rfc
+```
+
+The session checks each finding against its evidence. Confirmed errors and unclear text are fixed by the drafting agent, wrong findings are discarded with a one-line reason, and each remaining design concern is asked as an open question. Findings aren't counted or voted on.
+
+Use it after a large change to an RFC. The skill doesn't commit. On an accepted RFC, the changes are an amendment and go in a pull request of their own.
 
 ---
 
@@ -50,64 +66,24 @@ The RFC is not approved until you explicitly run `/rfc-approve`.
 
 **Skill:** `/rfc-read-feedback [RFC]`
 
-After reviewing a Draft RFC, add `FEEDBACK:` comments directly in the RFC file, then run this skill. The `rfc-architect` agent addresses each comment, removes the markers, and runs the self-review checklist.
+Add `FEEDBACK:` comments directly in the RFC file, then run this skill. The `rfc-architect` agent addresses each comment, removes the markers, records each change in the decision log, and checks the result against the RFC writing rules.
 
 Format for an inline feedback comment:
 
 ```markdown
-## Implementation spec
+## Proposed solution
 
-The proposed step order does not handle the rollback case.
-FEEDBACK: Please add a rollback step after step 3 that reverts the database migration if the deploy fails.
+The new flag prints every finding as one JSON object.
+FEEDBACK: Say what the exit code is when --json is given and there are no findings.
 ```
 
-Then invoke:
+Then run:
 
 ```
 /bytewyrd:rfc-read-feedback 2026-05-10-my-rfc
 ```
 
-The skill resolves the RFC by name, date prefix, or defaults to the most recently modified RFC if no argument is given.
-
----
-
-## Run consensus review
-
-**Skill:** `/rfc-consensus-review [RFC]`
-
-Spawns five independent reviewer agents, synthesizes their findings by consensus, verifies factual claims, auto-fixes all verified bugs, and walks you through design opinions one at a time.
-
-```
-/bytewyrd:rfc-consensus-review 2026-05-10-my-rfc
-```
-
-Consensus tiers:
-
-| Consensus | Label |
-|-----------|-------|
-| 4-5 of 5 reviewers agree | Critical |
-| 3 of 5 reviewers agree | Moderate |
-| 1-2 of 5 reviewers agree | Minor |
-
-- **Bugs** (verified wrong): auto-fixed without asking.
-- **Design opinions** (Critical or Moderate): presented to you interactively, one at a time.
-- **Minor opinions / nits**: skipped unless you request them.
-
-`/rfc-new` runs this automatically. Use it standalone when you add significant new content to a Draft or want a fresh review pass after addressing feedback.
-
----
-
-## Approve an RFC
-
-**Skill:** `/rfc-approve [RFC]`
-
-Marks a Draft RFC as Approved and commits the status change. Only humans invoke this skill — agents write and review, humans approve.
-
-```
-/bytewyrd:rfc-approve 2026-05-10-my-rfc
-```
-
-The skill confirms the RFC and its summary, waits for your explicit confirmation, updates `status: "Approved"` in the frontmatter, and commits. After approval, run `/rfc-implement` to begin implementation.
+The skill finds the RFC by name or date prefix, or takes the most recently changed RFC if no argument is given. It doesn't change the status and doesn't commit.
 
 ---
 
@@ -115,29 +91,41 @@ The skill confirms the RFC and its summary, waits for your explicit confirmation
 
 **Skill:** `/rfc-implement [RFC]`
 
-Begins implementing an Approved RFC by spawning a `feature-engineer` agent (Opus) with the full RFC as its spec. The agent follows the implementation spec exactly; it does not redesign.
+Implements an accepted RFC. Ask Claude to implement an RFC, or run the skill yourself; Claude doesn't start it on its own initiative. Run it on a feature branch: on the default branch it stops and prints the command that creates a worktree.
 
 ```
 /bytewyrd:rfc-implement 2026-05-10-my-rfc
 ```
 
-The skill checks that the RFC is in `Approved` status and scans the spec for any unresolved `REVIEW:` markers or placeholder language before spawning the agent. If the spec is ambiguous, it surfaces the gap — update the RFC rather than letting the agent guess.
+The skill:
 
-After the PR is merged, the skill marks the RFC `Done` and commits.
+1. Runs `bw rfc-preflight`, which checks that the RFC is accepted on the remote's default branch, that your branch has the same text of it, that Open questions holds only `None.`, and that no `FEEDBACK:` comment remains. It doesn't continue while any check fails.
+2. Writes a plan with `superpowers:writing-plans`, with the RFC as its spec, and saves it as `docs/rfcs/<rfc-id>.plan.md`, or `<rfc-id>.<n>.plan.md` for a later plan.
+3. Shows you the plan and which acceptance criteria it covers, and asks you to approve it and to choose whether separate agents (`superpowers:subagent-driven-development`) or the current session (`superpowers:executing-plans`) carries it out.
+4. Carries out the plan. The agents stop only if a task would contradict the RFC, or for an irreversible, security-sensitive or out-of-checkout action, or a plan too broken to follow.
+5. Records the decisions made during the run in the plan file, has the security reviewer compare the code with the RFC's Security section when there is one, runs `/docs-review --auto`, pushes the branch and opens the pull request.
+6. Adds the pull request to the RFC's `implemented_by` field, and sets the status to `Implemented` when no acceptance criterion remains. Both take effect when you merge the pull request.
+
+The skill pushes only the feature branch, never force-pushes, and never merges.
 
 ---
 
-## Track in-flight RFCs
+## Track RFCs in flight
 
 **Skill:** `/rfc-summary`
 
-Lists every RFC currently in `Draft` or `Approved` status, grouped by status, oldest first. Done and Dropped RFCs are filtered out — this is a standup-style snapshot of active work.
+Lists, from the remote's default branch and the open pull requests:
+
+- accepted RFCs that aren't implemented, with "partly implemented (N pull requests)" when some work has merged;
+- RFCs that need a decision: older RFCs that still store `Draft` on the default branch;
+- drafts in open pull requests, read with the GitHub MCP server;
+- counts of the implemented and dropped RFCs.
 
 ```
 /bytewyrd:rfc-summary
 ```
 
-No arguments. Read-only; no files are modified.
+No arguments. Read-only: no files are changed. If the GitHub MCP server is unavailable, the list of drafts says so and the rest is shown.
 
 ---
 
@@ -145,16 +133,17 @@ No arguments. Read-only; no files are modified.
 
 **Skill:** `/rfc-drop [RFC] [reason]`
 
-Marks an RFC as Dropped and records the reason. Dropped RFCs are permanent historical record — files are never deleted or reused.
+Marks an accepted RFC as `Dropped`, records the reason, and opens a pull request for the change. Run it on a feature branch. Dropped RFCs are a permanent record: files are never deleted, and identifiers are never reused.
 
 ```
-/bytewyrd:rfc-drop 2026-05-10-my-rfc "Superseded by 2026-06-01-better-approach"
+/bytewyrd:rfc-drop 2026-05-10-my-rfc "Superseded by RFC 2026-06-01-better-approach."
 ```
 
-Only `Draft` and `Approved` RFCs can be dropped. `Done` RFCs cannot be dropped — they are already complete.
+When another RFC replaces this one, the reason names it. An `Implemented` RFC can't be dropped. A draft that you no longer want isn't dropped: close its pull request without merging.
 
 ---
 
 ## Related
 
-- [In-depth RFC process guide](rfc-process.md) — when to write an RFC, what makes a strong RFC, how to interpret the review cycle.
+- [Use the RFC process](rfc-process.md): when to write an RFC, what a good one contains, and how review and acceptance work.
+- [The `rfc-process` reference](../../../skills/rfc-process/references/rfc-process.md): the full rules.

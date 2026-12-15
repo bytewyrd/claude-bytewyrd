@@ -1,6 +1,6 @@
 # Agents reference
 
-The 48 specialist subagents bundled with the `claude-bytewyrd` plugin. Each agent's `name`, `model`, and one-line role come from the agent's own frontmatter in `agents/<name>.md` — to update an entry, edit the source agent file, not this page.
+The 50 specialist subagents bundled with the `claude-bytewyrd` plugin. Each agent's `name`, `model`, and one-line role come from the agent's own frontmatter in `agents/<name>.md` — to update an entry, edit the source agent file, not this page.
 
 The main agent picks the right subagent automatically based on the description-trigger heuristic. You can also request one by name (e.g., "Use the `code-reviewer` subagent to review this PR").
 
@@ -8,13 +8,15 @@ For the design rationale (why agents are local files instead of network-fetched,
 
 ## Plugin-workflow agents
 
-Agents that participate directly in the bytewyrd plugin's RFC and docs workflow. These are first-class — invoked by name from `/rfc-*` and `/refactor` and `/docs-review`.
+Agents that participate directly in the bytewyrd plugin's RFC and docs workflow. These are first-class — invoked by name from `/rfc-*`, `/refactor` and `/docs-review`. `/rfc-implement` spawns none of them to write code: it carries out its plan with superpowers' skills.
 
 | Agent | Model | Role |
 |-------|-------|------|
-| `rfc-architect` | opus | RFC authoring, research, design review. Spawned by `/rfc-new`, `/rfc-read-feedback`. |
-| `feature-engineer` | opus | RFC-driven feature implementation with SOLID and TDD. Spawned by `/rfc-implement`. |
-| `code-reviewer` | opus | Rigorous PR review — correctness, security, performance, conventions. Default for PRs and spawned by `/rfc-consensus-review`. |
+| `rfc-architect` | opus | RFC drafting and research, and later changes to an RFC. Spawned by `/rfc-new`, `/rfc-review` and `/rfc-read-feedback`. |
+| `rfc-cold-reader` | opus | Reads only an RFC's text and restates the problem, solution and reasons in its own words, listing what it couldn't follow. Has no tools. Spawned by `/rfc-new` and `/rfc-review`. |
+| `rfc-checker` | opus | Checks an RFC's claims against the repository, its sources and the web, and looks for contradictions, missing decisions, unclear contracts and weak acceptance criteria. Reports only. Spawned by `/rfc-new` and `/rfc-review`. |
+| `feature-engineer` | opus | Feature implementation with SOLID and TDD, outside the RFC workflow. Asked to implement an accepted RFC, it points to `/rfc-implement`. |
+| `code-reviewer` | opus | Rigorous PR review — correctness, security, performance, conventions. Default for PRs; can be added to an RFC review as a domain specialist. |
 | `refactoring-specialist` | opus | Deliberate, behavior-preserving refactoring with characterization tests and an approval gate. Spawned by `/refactor`. |
 | `debugger` | opus | Root cause analysis and systematic diagnosis of hard-to-reproduce failures. |
 | `docs-agent` | opus | User-facing documentation under `docs/guide/**` and `README.md`. Spawned by `/docs-review`. |
@@ -70,8 +72,8 @@ Agents that participate directly in the bytewyrd plugin's RFC and docs workflow.
 
 | Agent | Model | Role |
 |-------|-------|------|
-| `security-engineer` | opus | DevSecOps, vulnerability management, cloud and container security. |
-| `penetration-tester` | opus | Adversarial review — exploit paths, abuse cases, security-sensitive RFCs. |
+| `security-engineer` | opus | DevSecOps, vulnerability management, cloud and container security. Reviews an RFC's Security section, and `/rfc-implement` has it check the finished code against that section. |
+| `penetration-tester` | opus | Adversarial review — exploit paths, abuse cases. Can be added to an RFC review as a domain specialist. |
 | `qa-expert` | sonnet | Test strategy, quality metrics, manual and automated testing. |
 | `test-automator` | sonnet | Test framework design, CI integration, automated test coverage. |
 | `performance-engineer` | sonnet | Profiling, load testing, bottleneck identification. |
