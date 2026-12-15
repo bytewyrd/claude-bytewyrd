@@ -490,3 +490,28 @@ This task is not for the executor. The executing agent ends after superpowers' f
 - [ ] Push with `git push origin HEAD:refs/heads/impl/2026-11-18-design-only-rfcs` and open the pull request against `main` with the GitHub MCP. Use `.github/PULL_REQUEST_TEMPLATE.md`. The body lists the decisions, docs-review's reports, and the after-merge checks from "Acceptance criteria" above.
 - [ ] Run `bw rfc-add-implemented-by docs/rfcs/2026-11-18-design-only-rfcs.md <pr-url>` and `bw rfc-set-status docs/rfcs/2026-11-18-design-only-rfcs.md Implemented`. Add the PR number to the CHANGELOG's list. Commit `rfc(design-only-rfcs): record <pr-url>` and push.
 - [ ] After merge (the user): give the user replacement text for the Superpowers section of their `~/.claude/CLAUDE.md`, and update the project memory.
+
+## Decisions made during implementation
+
+These are the rulings the implementing session made while running this plan on 2026-12-14, in the order made, each with what it costs if wrong. The developer's own decisions during the run are listed first.
+
+Developer decisions:
+
+- `2026-05-10-ci-qa-bytewyrd-github-app`, the one stored Draft, is dropped with the reason "Never approved; left as a Draft since May 2026 and not planned." (Task 15).
+- The final whole-branch review also checked every new or changed Python file for readability by people: lines grouped for scanning, comments that explain why, functions split by complexity and responsibility, and the `best-practices` references. Its fix wave split `rfc-preflight`'s checks into phases and moved the frontmatter line rewrite into one module, `frontmatter_edit.py`.
+
+Rulings:
+
+1. The one failing test before Task 1 was caused by this plan's own commit, which put a `.plan.md` file in `docs/rfcs/`; Task 1 makes the tools skip plans. Cost if wrong: none, but CI's per-commit test job marks the plan commit red.
+2. The test that no agent or skill names a removed command stayed an expected failure until Task 14 removed its mark. Cost if wrong: none.
+3. The check that `Approved` and `Done` appear only under "Older RFCs" in the reference matches whole, capitalised words. Cost if wrong: a test that is too strict.
+4. Commit trailers name the model that made the commit. Cost if wrong: trailer text only.
+5. Task 3 went to review without a separate failing-test run. Cost if wrong: weaker test-first evidence for that task.
+6. `rfc-summary` reports a bad ref as `rfc-summary: cannot read <REF>`, the same wording as `rfc-preflight`. Cost if wrong: message text.
+7. `rfc-preflight` lists plans from the working tree, not from the ref, because plans live on the implementing branch; a path that isn't a regular file is reported as `rfc-preflight: not a regular file: <FILE>`. Cost if wrong: message text.
+8. `drift` now loads YAML, because it reads RFC frontmatter, so it left the test's list of modules that never load YAML. Cost if wrong: a slower start for `drift`, which could load it lazily.
+9. This repository's `CLAUDE.md` scaffold stamp is refreshed once, after the last template change. Cost if wrong: `drift` here reports `template-changed`.
+10. Implementers can't start other agents, so the two new reviewer agents were written by following `claude-agent-author`'s guidance and the audit criteria directly, rather than by running that agent. Their audit footers name the implementing session as auditor, which differs from the audit criteria's footer rule. Cost if wrong: a later re-audit by `claude-agent-author`.
+11. `refactoring-specialist` now recommends `code-reviewer` for reviewing refactored code, because `/rfc-review` reviews only RFCs. Cost if wrong: a pointer to the wrong reviewer.
+12. After an amendment is merged, `/rfc-implement` merges the default branch into the implementing branch (never rebases) and runs the checks again. Cost if wrong: one more merge commit.
+13. Left for the developer, not changed: `rfc-preflight` and `/rfc-review` detect a Security section with slightly different patterns; `rfc-checker` keeps every tool except the editing ones, as the plan set, though an allow-list would enforce "reviewers only report"; `rfc-checker` shares its colour with `ux-design-architect`.
