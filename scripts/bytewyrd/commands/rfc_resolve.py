@@ -5,15 +5,17 @@ identifier such as 2026-05-14-foo, optionally with a docs/rfcs/ prefix and a
 .md suffix, the RFC is docs/rfcs/ID.md. Without one, it is the only RFC that
 `git status --short -- docs/rfcs/` lists, read as the bash script's awk read
 it: deletions are skipped, a rename gives its new path, and a quoted path,
-which no longer ends in .md, is ignored. Failing that, it is the last regular
-file docs/rfcs/*.md in code point order, which for YYYY-MM-DD- names is the
-most recently dated.
+which no longer ends in .md, is ignored. Plans (names ending in .plan.md) are
+never an RFC here, so they are skipped in that list and in the fallback. The
+fallback is the last regular RFC file in code point order, which for
+YYYY-MM-DD- names is the most recently dated. An ID that names a plan is an
+error, since a plan is not an RFC.
 
 It prints {"path": ..., "label": ...} and exits 0, where path is absolute,
 from the current directory as bash's pwd prints it (fs.pwd()), and label
 says how the RFC was found, such as "RFC 2026-05-14-foo (matched argument)".
 It prints {"error": "..."} and exits 1 when no RFC matches, and exits 2 with
-an error when docs/rfcs/ is missing or ID holds a "/".
+an error when docs/rfcs/ is missing, ID holds a "/", or ID names a plan.
 
 Contract: docs/rfcs/2026-11-09-scaffold-and-drift.md, Appendix B2 ("Ports").
 """
@@ -23,13 +25,12 @@ import posixpath
 import subprocess
 
 from bytewyrd import fs, jsonout
-
-RFCS: str = "docs/rfcs"
+from bytewyrd.rfcs import RFCS, is_plan, rfc_names
 
 
 def modified() -> list[str]:
-    """The .md paths that `git status --short -- docs/rfcs/` lists, without
-    deletions, each once and sorted; [] when git fails or isn't there."""
+    """The RFC .md paths that `git status --short -- docs/rfcs/` lists, without
+    deletions and plans, each once and sorted; [] when git fails or isn't there."""
     try:
         proc = subprocess.run(
             ["git", "status", "--short", "--", RFCS + "/"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
@@ -46,17 +47,15 @@ def modified() -> list[str]:
         else:
             path = line[3:] if line[2:3] == b" " else line
         if path.endswith(b".md"):
-            paths.add(os.fsdecode(path))
+            name = os.fsdecode(path)
+            if not is_plan(name):
+                paths.add(name)
     return sorted(paths)
 
 
 def latest() -> str | None:
-    """The last regular file docs/rfcs/*.md in code point order, or None."""
-    try:
-        names = os.listdir(RFCS)
-    except OSError:
-        return None
-    files = [RFCS + "/" + n for n in sorted(names) if n.endswith(".md") and not n.startswith(".")]
+    """The last regular RFC file in docs/rfcs/ in code point order, or None."""
+    files = [RFCS + "/" + n for n in rfc_names(RFCS)]
     files = [f for f in files if os.path.isfile(f)]
     return files[-1] if files else None
 
@@ -77,6 +76,9 @@ def run(argv: list[str]) -> int:
         stem = arg.removeprefix(RFCS + "/").removesuffix(".md")
         if "/" in stem:
             jsonout.emit_error("rfc-resolve: identifier must not contain '/' (got: %s)" % arg)
+            return 2
+        if is_plan(stem + ".md"):
+            jsonout.emit_error("rfc-resolve: %s.md is a plan, not an RFC" % stem)
             return 2
         path = "%s/%s.md" % (RFCS, stem)
         if not os.path.isfile(path):

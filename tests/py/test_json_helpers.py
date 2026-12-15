@@ -510,6 +510,34 @@ def test_resolve_without_rfc_files_exits_1(call, hermetic_git):
     assert call(rfc_resolve) == (1, error("rfc-resolve: no RFC files under docs/rfcs/"), b"")
 
 
+def test_resolve_skips_plans_when_guessing(call, repo):
+    # The plan sorts after gamma.md, so without the skip it would be picked.
+    Path("docs/rfcs/2026-03-01-gamma.plan.md").write_text("x")
+    run_git("add", "-A")
+    run_git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "plan")
+    assert label(call(rfc_resolve)[1]) == "RFC 2026-03-01-gamma (most recently dated file)"
+
+
+def test_resolve_ignores_a_modified_plan(call, repo):
+    Path("docs/rfcs/2026-03-01-gamma.plan.md").write_text("x")
+    run_git("add", "-A")
+    run_git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "plan")
+    with open("docs/rfcs/2026-03-01-gamma.plan.md", "a") as f:
+        f.write("more\n")
+    assert label(call(rfc_resolve)[1]) == "RFC 2026-03-01-gamma (most recently dated file)"
+
+
+@pytest.mark.parametrize(
+    "arg, name",
+    [
+        ("2026-03-01-gamma.plan", "2026-03-01-gamma.plan.md"),
+        ("docs/rfcs/2026-03-01-gamma.2.plan.md", "2026-03-01-gamma.2.plan.md"),
+    ],
+)
+def test_resolve_refuses_a_plan_identifier(call, repo, arg, name):
+    assert call(rfc_resolve, arg) == (2, error("rfc-resolve: %s is a plan, not an RFC" % name), b"")
+
+
 def test_resolve_names_an_identifier_that_isn_t_utf_8_with_u_fffd():
     proc = bw_run("rfc-resolve", b"caf\xe9")
     assert (proc.returncode, json.loads(proc.stdout), proc.stderr) == (
