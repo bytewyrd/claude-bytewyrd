@@ -934,7 +934,7 @@ def test_summary_errors(call, repo):
     usage = error("usage: bw rfc-summary [--ref <ref>]")
     assert call(rfc_summary, "--ref") == (2, usage, b"")
     assert call(rfc_summary, "x") == (2, usage, b"")
-    assert call(rfc_summary, "--ref", "nope") == (2, error("rfc-summary: cannot read nope: not a commit"), b"")
+    assert call(rfc_summary, "--ref", "nope") == (2, error("rfc-summary: cannot read nope"), b"")
 
 
 def test_summary_without_docs_rfcs_is_an_error_naming_the_directory(call):

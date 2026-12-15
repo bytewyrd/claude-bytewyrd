@@ -55,7 +55,7 @@ def _ref_source(ref: str) -> Iterable[tuple[str, bytes | None]]:
     top = git.root()
     names = git.ref_names(top, ref, rfcs.RFCS)
     if names is None:
-        raise cli.BwError("cannot read %s: not a commit" % cli.quote(ref))
+        raise cli.BwError("cannot read %s" % cli.quote(ref))
     for name in names:
         if rfcs.is_rfc_name(name):
             path = rfcs.RFCS + "/" + name
