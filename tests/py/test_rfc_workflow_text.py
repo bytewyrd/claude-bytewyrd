@@ -101,6 +101,10 @@ def _mentions_of_removed_names(top: str) -> list[str]:
     return found
 
 
+def test_no_agent_names_removed_commands() -> None:
+    assert _mentions_of_removed_names("agents") == []
+
+
 @pytest.mark.xfail(strict=True, reason="skills still name removed commands until Task 14")
 def test_no_agent_or_skill_names_removed_commands() -> None:
     found = []

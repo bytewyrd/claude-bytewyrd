@@ -1,6 +1,6 @@
 ---
 version: v1
-last_updated: 2026-11-14
+last_updated: 2026-12-14
 ---
 
 # Agent Audit Criteria
@@ -43,11 +43,11 @@ Choose the style per agent based on autoload-trigger needs:
 
 Per the plugin's `CLAUDE.md` Model Usage Optimization section, default is `haiku` unless the task requires more. The agent's frontmatter must explicitly pin `model: sonnet` or `model: opus` when those tiers are required:
 
-- **`model: "opus"`** — required for the Tier 1 agents that own design or review responsibility: `rfc-architect`, `code-reviewer`, `feature-engineer` (when implementing an RFC; pinned via the agent file, since `/rfc-implement`'s skill body invokes it on opus regardless), `refactoring-specialist` — the `/refactor` skill body pins `model: "opus"` at spawn time, which overrides the agent frontmatter. The agent file should also set `model: opus` in the frontmatter so standalone (non-skill) invocations default correctly. Plus the rest of the Tier 1 set (`debugger`, `documentation-writer`, `docs-agent`, `security-engineer`, `penetration-tester`, `ai-engineer`, `llm-architect`, `mcp-developer`, `claude-agent-author`). The review-agent subset (`code-reviewer`, `security-engineer`, `penetration-tester`, `ai-engineer`, `llm-architect`, `mcp-developer`) are additionally pinned to opus because they participate in `/rfc-consensus-review` per the `rfc-process` skill. The remaining Tier 1 agents (`documentation-writer`, `docs-agent`, `debugger`, `claude-agent-author`) pin opus because they are on the plugin's active-delegation hot path (listed in `CLAUDE.md`'s "Agent delegation" table) and operate at design-output quality, not exploration quality.
-- **`model: "sonnet"`** — required for the Tier 2 agents that participate in `/rfc-consensus-review` for their specific domain (per the review-agent table in the `rfc-process` skill: `frontend-developer`, `ux-design-architect`, `react-specialist`, `nextjs-developer`, `terraform-engineer`, `cloud-architect`, `kubernetes-specialist`, `database-administrator`, `postgres-pro`, `api-designer`, `graphql-architect`, `performance-engineer`, `sre-engineer`). These agents may be upgraded to opus if a specific domain's reasoning needs justify it; the audit footer documents the choice. Tier 2 agents not invoked by the RFC review system default to sonnet; Tier 3 agents that write production code (`python-pro`, `rust-engineer`, `golang-pro`, `typescript-pro`, `sql-pro`, `terragrunt-expert`) also default to sonnet.
+- **`model: "opus"`** — required for the Tier 1 agents that own design or review responsibility: `rfc-architect`, `rfc-cold-reader`, `rfc-checker`, `code-reviewer`, `feature-engineer`, `refactoring-specialist` — the `/refactor` skill body pins `model: "opus"` at spawn time, which overrides the agent frontmatter. The agent file should also set `model: opus` in the frontmatter so standalone (non-skill) invocations default correctly. Plus the rest of the Tier 1 set (`debugger`, `documentation-writer`, `docs-agent`, `security-engineer`, `penetration-tester`, `ai-engineer`, `llm-architect`, `mcp-developer`, `claude-agent-author`). The RFC reviewers (`rfc-cold-reader`, `rfc-checker`, `security-engineer`) and the Tier 1 agents an author may add to an RFC review as domain specialists (`code-reviewer`, `penetration-tester`, `ai-engineer`, `llm-architect`, `mcp-developer`) are additionally pinned to opus because the `rfc-process` skill runs every RFC reviewer on opus. The remaining Tier 1 agents (`documentation-writer`, `docs-agent`, `debugger`, `claude-agent-author`) pin opus because they are on the plugin's active-delegation hot path (listed in `CLAUDE.md`'s "Agent delegation" table) and operate at design-output quality, not exploration quality.
+- **`model: "sonnet"`** — required for the Tier 2 domain agents, which an author may add to an RFC review as domain specialists with a specific question (for example `frontend-developer`, `ux-design-architect`, `react-specialist`, `nextjs-developer`, `terraform-engineer`, `cloud-architect`, `kubernetes-specialist`, `database-administrator`, `postgres-pro`, `api-designer`, `graphql-architect`, `performance-engineer`, `sre-engineer`). These agents may be upgraded to opus if a specific domain's reasoning needs justify it; the audit footer documents the choice. Other Tier 2 agents default to sonnet; Tier 3 agents that write production code (`python-pro`, `rust-engineer`, `golang-pro`, `typescript-pro`, `sql-pro`, `terragrunt-expert`) also default to sonnet.
 - **`model: "haiku"`** — recommended for exploration-only or formatting-only agents (no current agent qualifies; this tier is named for completeness in case future agents are added).
 
-When unsure, prefer the cheaper tier and pin it explicitly; under-pinning is a one-line edit to fix. Note that the `rfc-process` skill requires `model: opus` for RFC-related agent tasks by default — `/rfc-new` may ask the human to opt into `model: fable` for the `rfc-architect` drafting step specifically, but every other RFC-related spawn (review agents, `/rfc-consensus-review`, `/rfc-implement`) stays on opus regardless of the agent's frontmatter. The frontmatter `model:` is the default for non-RFC invocations.
+When unsure, prefer the cheaper tier and pin it explicitly; under-pinning is a one-line edit to fix. Note that the `rfc-process` skill requires `model: opus` for RFC-related agent tasks by default — `/rfc-new` may ask the human to opt into `model: fable` for the `rfc-architect` drafting step specifically, but every other RFC-related spawn (the reviewers that `/rfc-new` and `/rfc-review` start, including domain specialists) stays on opus regardless of the agent's frontmatter. Carrying out an implementation plan follows superpowers' model choices instead. The frontmatter `model:` is the default for non-RFC invocations.
 
 Note: when a skill body explicitly sets `model:` in its spawn instruction, that overrides the agent frontmatter. The frontmatter `model:` governs standalone invocations (user invokes the agent directly without going through a skill). Both should agree; if they differ, document why in the audit footer.
 
@@ -56,7 +56,7 @@ Note: when a skill body explicitly sets `model:` in its spawn instruction, that 
 Subagents cannot spawn other subagents in Claude Code. Replace prose like "partners with `security-engineer` on auth changes", "delegates database work to `postgres-pro`", or "collaborates with `ux-design-architect`" with one of:
 
 - **Recommendation phrasing:** "If the work touches auth, recommend the user invoke `security-engineer` next."
-- **Skill reference:** "For consensus review, recommend the user invoke `/rfc-consensus-review`."
+- **Skill reference:** "For a review of an RFC, recommend the user invoke `/rfc-review`."
 - **Removal:** if the cross-agent claim was decorative (the agent does not actually need the other agent's output), delete the sentence.
 
 ### H4a — No prose claims about non-existent infrastructure
@@ -84,7 +84,7 @@ Where:
 - `YYYY-MM-DD` is the audit PR's merge date.
 - `<version>` is the current criteria version (e.g., `v1`).
 - `<auditor>` is `claude-agent-author` for automated audits or the human's name for manual ones.
-- The summary is a single paragraph (no headings, no lists) describing the audit's findings in concrete terms (e.g., "removed aspirational `tools:` list; condensed body from 290→195 lines by collapsing redundant 'checklist' sections; pinned `model: opus` because this agent is on the `/rfc-consensus-review` hot path").
+- The summary is a single paragraph (no headings, no lists) describing the audit's findings in concrete terms (e.g., "removed aspirational `tools:` list; condensed body from 290→195 lines by collapsing redundant 'checklist' sections; pinned `model: opus` because the `rfc-process` skill runs every RFC reviewer on opus").
 
 Future re-audits append additional footer entries (one per audit pass) rather than replacing the existing entries.
 
@@ -92,9 +92,10 @@ Future re-audits append additional footer entries (one per audit pass) rather th
 
 Tier 1 agents that interact with the plugin's RFC process must reference the `rfc-process` skill and the relevant skills:
 
-- `rfc-architect` — references the `rfc-process` skill (which it already does in the locally-customized version) and the skill flow it participates in (`/rfc-new`, `/rfc-consensus-review`, `/rfc-read-feedback`).
-- `feature-engineer` — references the `rfc-process` skill as the source of truth when implementing an approved RFC, and `/rfc-implement` as the entry point.
-- `code-reviewer` — references the `/rfc-consensus-review` skill and the Anthropic security-review skill.
+- `rfc-architect` — references the `rfc-process` skill (which it already does in the locally-customized version) and the skill flow it participates in (`/rfc-new`, `/rfc-review`, `/rfc-read-feedback`).
+- `rfc-cold-reader`, `rfc-checker` — reference the `rfc-process` skill's "Reviewing an RFC" section.
+- `feature-engineer` — references the `rfc-process` skill, and points a request to implement an accepted RFC to `/rfc-implement`, which doesn't use this agent.
+- `code-reviewer` — references the `/rfc-review` skill and the Anthropic security-review skill.
 - `refactoring-specialist` — references `/refactor` and the protocol from RFC `2026-05-10-refactor-command`.
 - `debugger` — references evidence-based development guidance from `CLAUDE.md`.
 
