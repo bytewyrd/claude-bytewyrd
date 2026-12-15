@@ -20,14 +20,14 @@ REASON, a FILE that is not a regular file, a frontmatter that
 load_frontmatter() refuses or that has no status, no status line to rewrite,
 or a failed read or write.
 
-Contract: docs/rfcs/2026-11-09-scaffold-and-drift.md, Appendix B2 ("Ports").
+Contract: docs/rfcs/2026-11-09-scaffold-and-drift.md, Appendix B2 ("Ports"),
+and docs/rfcs/2026-11-18-design-only-rfcs.md for the statuses and the
+refusal to drop an implemented RFC.
 """
 
 import os
-import re
-from typing import cast
 
-from bytewyrd import cli, frontmatter, fs, jsonout, rfcs
+from bytewyrd import cli, frontmatter, frontmatter_edit, jsonout, rfcs
 
 STATUSES: tuple[str, ...] = rfcs.STATUSES
 USAGE: str = "usage: bw rfc-set-status <path-to-rfc.md> <Accepted|Implemented|Dropped> [<drop-reason>]"
@@ -37,28 +37,15 @@ def rewrite(data: bytes, status: str, reason: bytes) -> tuple[bytes, int]:
     """DATA, a file's bytes, with its frontmatter's status and drop_reason
     lines rewritten for STATUS and the escaped REASON (bytes), and the number
     of status lines rewritten."""
-    out: list[bytes]
-    out, delimiters, wrote_reason, rewritten = [], 0, False, 0
-    reason_line = b'drop_reason: "' + reason + b'"'
-    for line in fs.split_lines(data):
-        if line == b"---":
-            delimiters += 1
-            if delimiters == 2 and status == "Dropped" and not wrote_reason:
-                out.append(reason_line)
-                wrote_reason = True
-            out.append(line)
-            continue
-        # _FIRST_FIELD matches every line, if only as b"".
-        field = cast("re.Match[bytes]", rfcs.FIRST_FIELD.match(line)).group(1) if delimiters == 1 else None
-        if field == b"status:":
-            out.append(b'status: "' + status.encode() + b'"')
-            rewritten += 1
-        elif field == b"drop_reason:":
-            out.append(reason_line if status == "Dropped" else b"drop_reason: ~")
-            wrote_reason = True
-        else:
-            out.append(line)
-    return b"".join(line + b"\n" for line in out), rewritten
+    if status == "Dropped":
+        drop_reason, add_missing = b'drop_reason: "' + reason + b'"', b"drop_reason:"
+    else:
+        drop_reason, add_missing = b"drop_reason: ~", None
+    lines = {b"status:": b'status: "' + status.encode() + b'"', b"drop_reason:": drop_reason}
+
+    # Every matching line is rewritten, as the bash script's awk did.
+    text, replaced = frontmatter_edit.rewrite(data, lines, add_missing=add_missing)
+    return text, replaced[b"status:"]
 
 
 def run(argv: list[str]) -> int:

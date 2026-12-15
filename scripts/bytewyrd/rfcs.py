@@ -7,9 +7,6 @@ Contract: docs/rfcs/2026-11-18-design-only-rfcs.md.
 
 import os
 import re
-from typing import cast
-
-from bytewyrd import fs
 
 RFCS: str = "docs/rfcs"
 PLAN_SUFFIX: str = ".plan.md"
@@ -22,7 +19,6 @@ UNDECIDED: str = "Draft"
 RECOGNIZED: tuple[str, ...] = STATUSES + ("Approved", "Done", "Draft")
 
 _DECISION_LOG: str = "## Decision log"
-FIRST_FIELD: re.Pattern[bytes] = re.compile(rb"[ \t]*([^ \t]*)")  # awk's $1, split at blanks
 
 
 def is_plan(name: str) -> bool:
@@ -90,29 +86,3 @@ def section(text: str, heading: str) -> str | None:
 def has_heading(text: str, pattern: re.Pattern[str]) -> bool:
     """True when a line of TEXT outside fenced code blocks matches PATTERN in full."""
     return any(outside and pattern.fullmatch(line) for line, outside in _outside_fences(text))
-
-
-def rewrite_frontmatter_line(data: bytes, key: bytes, line: bytes) -> tuple[bytes, bool]:
-    """DATA, a file's bytes, with the first line between its first two "---"
-    lines whose first blank-separated field is KEY (such as b"status:")
-    replaced by LINE; with no such line, LINE goes just before the closing
-    "---". Every line of the result ends with a newline. The bool is True
-    when a line was replaced, False when LINE was inserted or the file has no
-    closing "---" to insert before."""
-    out: list[bytes] = []
-    delimiters, replaced = 0, False
-    for current in fs.split_lines(data):
-        if current == b"---":
-            delimiters += 1
-            if delimiters == 2 and not replaced:
-                out.append(line)
-            out.append(current)
-            continue
-        # FIRST_FIELD matches every line, if only as b"".
-        field = cast("re.Match[bytes]", FIRST_FIELD.match(current)).group(1) if delimiters == 1 else None
-        if field == key and not replaced:
-            out.append(line)
-            replaced = True
-        else:
-            out.append(current)
-    return b"".join(x + b"\n" for x in out), replaced

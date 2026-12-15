@@ -21,9 +21,11 @@ Contract: docs/rfcs/2026-11-18-design-only-rfcs.md.
 import json
 import os
 
-from bytewyrd import cli, frontmatter, jsonout, rfcs
+from bytewyrd import cli, frontmatter, frontmatter_edit, jsonout
 
 USAGE: str = "usage: bw rfc-add-implemented-by <path-to-rfc.md> <pull-request-url>"
+
+_KEY: bytes = b"implemented_by:"
 
 
 def run(argv: list[str]) -> int:
@@ -37,6 +39,7 @@ def run(argv: list[str]) -> int:
     if not os.path.isfile(path):
         jsonout.emit_error("rfc-add-implemented-by: file not found: %s" % path)
         return 2
+
     with open(path, "rb") as f:
         data = f.read()
     try:
@@ -44,12 +47,18 @@ def run(argv: list[str]) -> int:
     except cli.BwError as e:
         jsonout.emit_error("rfc-add-implemented-by: " + str(e))
         return 2
+
+    # Recording the same pull request twice changes nothing, not even the bytes.
     if url in current:
         jsonout.emit({"file": path, "implemented_by": current})
         return 0
+
     wanted = current + [url]
     line = b"implemented_by: " + json.dumps(wanted).encode("ascii")
-    text, _ = rfcs.rewrite_frontmatter_line(data, b"implemented_by:", line)
+    text, _ = frontmatter_edit.rewrite(data, {_KEY: line}, add_missing=_KEY, only_first=True)
+
+    # A list that spans lines, such as a block list, keeps its old items below
+    # the rewritten line, so the result is checked before anything is written.
     try:
         reads_back = frontmatter.parse_rfc(path, text).implemented_by == wanted
     except cli.BwError:
@@ -57,6 +66,7 @@ def run(argv: list[str]) -> int:
     if not reads_back:
         jsonout.emit_error("rfc-add-implemented-by: %s: implemented_by must be a one-line list" % path)
         return 2
+
     with open(path, "wb") as f:
         f.write(text)
     jsonout.emit({"file": path, "implemented_by": wanted})

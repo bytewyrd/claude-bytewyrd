@@ -71,7 +71,7 @@ Current plugin-local skills:
 - Each JSON helper prints one JSON object on stdout, which the skills read with jq, and exits 0, or 2 on an error. `rfc-preflight` lists what stops an implementation in its `problems` and exits 1 when there is any. Exit 1 also means no RFC found for `rfc-resolve`, no matching entry for `rfc-braindump-remove`, and a missing or logged-out tool for `tool-probe`.
 - Only `load_frontmatter()` in `frontmatter.py` parses YAML, the frontmatter of an RFC, with the vendored PyYAML and a loader that keeps every plain scalar a string and refuses aliases.
 
-**Package layout.** `scripts/bytewyrd/` holds the bootstrap, eight shared modules, and one module per command in `commands/`. Every module but the bootstrap is typed and checked with `mypy --strict`. The shared modules never exit the process: each command's `main(argv)` returns its exit code.
+**Package layout.** `scripts/bytewyrd/` holds the bootstrap, nine shared modules, and one module per command in `commands/`. Every module but the bootstrap is typed and checked with `mypy --strict`. The shared modules never exit the process: each command's `main(argv)` returns its exit code.
 
 | Module | Role |
 |---|---|
@@ -82,6 +82,7 @@ Current plugin-local skills:
 | `detect` | Detection, for scaffold and drift: a component for each tracked (language, directory) that gets a CI job, and a reason and a fix line for each manifest that gets none |
 | `seed` | The seed targets and their templates, `render()`, the stamps and their hashes, the plugin commit, and the checks for an existing PR template, workflow or `@AGENTS.md` line |
 | `frontmatter` | `load_frontmatter()` and its loader. It is the only module that imports `yaml`, at module level, so a command that parses no frontmatter never loads it |
+| `frontmatter_edit` | Line edits of an RFC's frontmatter without parsing the YAML: the lines of a key, found by their first field as awk's `$1` reads it, are replaced, and one can be added before the closing `---`. `rfc-set-status` and `rfc-add-implemented-by` write RFCs through it |
 | `rfcs` | The RFC rules the commands share: where RFCs live, which names are RFCs and which are plans, the statuses and the older names they still read, and the text patterns, such as the `## Decision log` heading, that the commands read an RFC's body by |
 | `jsonout` | The JSON helpers' jq-compatible output, their `json_main()`, and the emitters for errors and tool probes |
 | `commands/<name>.py` | One module per command: `scaffold`, `drift`, `state_touch` and the eleven JSON helpers, including `rfc_preflight` and `rfc_add_implemented_by` |
