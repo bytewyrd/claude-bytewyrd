@@ -4,9 +4,10 @@ Each seed target is compared with the plugin's current template through the
 stamp on its line 1; ci.yml's lang-ci calls are checked against the
 template's one pinned commit; the known 0.2.x /sync artifacts are listed,
 each with the fix to apply; and each RFC in docs/rfcs/ whose status is still
-Draft, Approved or Done is reported (plans are never read). It is deterministic and read-only: every file is
-read with CRs stripped and decoded as UTF-8 with surrogateescape, diffs are
-made in memory, and nothing is ever written.
+Draft, Approved or Done is reported (plans are never read). It is
+deterministic and read-only: every file but an RFC is read with CRs stripped
+and decoded as UTF-8 with surrogateescape, diffs are made in memory, and
+nothing is ever written.
 
 Output lines are `<ok|info|warn|drift>  <path>[  <code>: <detail>]`, then any
 `  fix: ...` lines and lines indented two spaces, then the footer
@@ -465,7 +466,10 @@ def check_legacy(ctx: Context) -> list[Finding]:
 
 def check_rfc_statuses(ctx: Context) -> list[Finding]:
     """legacy-rfc-status: each RFC whose stored status is Draft, Approved or
-    Done. A file whose frontmatter can't be read is skipped."""
+    Done. Plans are never read, since rfcs.rfc_names() leaves them out. A
+    file whose frontmatter can't be read is skipped without a finding; that
+    includes an RFC with CRLF line ends, because load_rfc() reads the file
+    as it is and doesn't strip CRs the way the rest of drift does."""
     findings: list[Finding] = []
     for name in rfcs.rfc_names(os.path.join(ctx.root, rfcs.RFCS)):
         rel = rfcs.RFCS + "/" + name

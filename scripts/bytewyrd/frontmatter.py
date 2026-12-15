@@ -1,6 +1,7 @@
-"""load_frontmatter() and load_rfc(), the only code that parses YAML: an RFC's
-six rfc-frontmatter fields and its implemented_by list, read through FrontmatterLoader, a SafeLoader that
-refuses aliases, from a block of at most 64 KiB.
+"""load_frontmatter(), load_rfc() and parse_rfc(), the only code that parses
+YAML: an RFC's six rfc-frontmatter fields and its implemented_by list, read
+through FrontmatterLoader, a SafeLoader that refuses aliases, from a block
+of at most 64 KiB.
 
 This is the only module that imports yaml, so the commands that parse no
 frontmatter never load it. Run through scripts/bw, yaml is the vendored
@@ -165,7 +166,20 @@ class RfcFrontmatter(NamedTuple):
     implemented_by: list[str]
 
 
+def _implemented_by(name: str, value: object) -> list[str]:
+    """The implemented_by value as a list of non-empty strings; None, "", ~
+    and null give []. Raises BwError, naming NAME, for anything else."""
+    if value is None or value in ("", *_NULLS):
+        return []
+    if isinstance(value, list) and all(isinstance(v, str) and v for v in value):
+        return list(value)
+    raise cli.BwError("%s: implemented_by is not a list of strings" % name)
+
+
 def _read_rfc(name: str, block: bytes) -> RfcFrontmatter:
+    """The fields and implemented_by list in the frontmatter BLOCK: each of
+    the six fields is a string, with a missing one, !!null, ~ and null read
+    as "". Raises BwError, naming NAME."""
     data = _mapping(name, block)
     fields: dict[str, str] = {}
     for key in FRONTMATTER_FIELDS:
@@ -179,16 +193,6 @@ def _read_rfc(name: str, block: bytes) -> RfcFrontmatter:
         fields[key] = value
     implemented_by = _implemented_by(name, data.get("implemented_by"))
     return RfcFrontmatter(fields, implemented_by)
-
-
-def _implemented_by(name: str, value: object) -> list[str]:
-    """The implemented_by value as a list of non-empty strings; None, "", ~
-    and null give []. Raises BwError, naming NAME, for anything else."""
-    if value is None or value in ("", *_NULLS):
-        return []
-    if isinstance(value, list) and all(isinstance(v, str) and v for v in value):
-        return list(value)
-    raise cli.BwError("%s: implemented_by is not a list of strings" % name)
 
 
 def parse_rfc(name: str, data: bytes) -> RfcFrontmatter:

@@ -8,9 +8,10 @@ default branch) through git, rooted at the work tree's top level; a REF
 without docs/rfcs/ lists nothing. Plans (*.plan.md) are skipped in both modes.
 Each file is parsed with frontmatter.parse_rfc(). A string field is taken as
 the bash script's $(jq -r ...) gave it, with NUL bytes and trailing newlines
-dropped. An RFC that can't be read, has no rfc or status, or has a status that
-is not in rfcs.RECOGNIZED is left out with a warning; a warning that holds a
-newline becomes one per line, as jq -R split it.
+dropped. An RFC that can't be read (such as a blob over 1 MiB at REF) or
+parsed, has no rfc or status, or has a status that is not in
+rfcs.RECOGNIZED is left out with a warning; a warning that holds a newline
+becomes one per line, as jq -R split it.
 
 It prints {"ref": REF or null, "rfcs": [{"status": ..., "stored_status":
 ..., "created": ..., "rfc": ..., "title": ..., "author": ...,
@@ -72,9 +73,10 @@ def summary(source: Iterable[tuple[str, bytes | None]]) -> tuple[list[dict[str, 
     warnings: list[str]
     rows, warnings = [], []
     for path, data in source:
+        if data is None:
+            warnings.append("Warning: %s — can't be read; skipping." % path)
+            continue
         try:
-            if data is None:
-                raise cli.BwError("unreadable")
             parsed = frontmatter.parse_rfc(path, data)
         except Exception:  # as any failure of the rfc-frontmatter call did
             warnings.append("Warning: %s — frontmatter unparseable; skipping." % path)
