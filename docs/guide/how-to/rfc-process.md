@@ -106,7 +106,7 @@ Ask Claude to implement an accepted RFC, or run `/rfc-implement <rfc>` on a feat
 1. Checks that the RFC is accepted on the remote's default branch, that your branch has the same text of it, that no open question remains, and that no `FEEDBACK:` comment is left.
 2. Writes a plan with `superpowers:writing-plans`, with the RFC as its spec, and saves it beside the RFC as `docs/rfcs/<rfc-id>.plan.md` (later plans for the same RFC are `<rfc-id>.2.plan.md` and on). The plan states which acceptance criteria it covers and which remain.
 3. Asks you to approve the plan and to choose whether separate agents carry it out or the current session does. After that, nothing else needs your approval during the run unless the plan has to change because the RFC does.
-4. Carries out the plan, then runs `/docs-review` on the branch's changes, has the security reviewer check the code when the RFC has a Security section, and opens the pull request. The description lists the decisions made during the run, what `/docs-review` reported and anything left unresolved.
+4. Carries out the plan, then has the security reviewer check the code when the RFC has a Security section, runs `/docs-review` on the branch's changes, and opens the pull request. The description lists the decisions made during the run, what `/docs-review` reported and anything left unresolved.
 5. Adds the pull request to the RFC's `implemented_by` field, and, when no acceptance criterion remains, sets the status to `Implemented`. Both take effect when the pull request is merged.
 
 If the work would contradict the RFC, the agents stop and tell you. The RFC is then changed in an amendment, a pull request of its own, because the change has to be accepted the same way the RFC was. See [Changing an accepted RFC](../../../skills/rfc-process/references/rfc-process.md#changing-an-accepted-rfc).
@@ -129,7 +129,7 @@ If an accepted RFC won't be implemented, or another RFC has replaced it, run `/r
 
 There is no stored draft status: a draft is an RFC added in an open pull request. Tools treat an RFC as accepted only when it is on the remote's default branch, because the RFC's own branch already says `Accepted`.
 
-RFCs written before this process may still store `Draft`, `Approved` or `Done`. The tools read `Approved` as `Accepted` and `Done` as `Implemented`, and treat a `Draft` on the default branch as needing a decision. `/bytewyrd:drift` lists each one with the command that changes it.
+RFCs written before this process may still store `Draft`, `Approved` or `Done`. The tools read `Approved` as `Accepted` and `Done` as `Implemented`, and treat a `Draft` on the default branch as needing a decision. `/bytewyrd:drift` lists each one with its fix.
 
 Run `/rfc-summary` at any time to see accepted RFCs that aren't implemented, RFCs that need a decision, and drafts in open pull requests.
 

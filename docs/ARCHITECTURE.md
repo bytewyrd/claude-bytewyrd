@@ -69,7 +69,7 @@ Current plugin-local skills:
 - `drift` also lists each RFC in `docs/rfcs/` that still stores `Draft`, `Approved` or `Done`, as `legacy-rfc-status`.
 - `scaffold` writes at most four files, at the top of the work tree and only where none exists, each stamped on line 1 with its template's hash and the plugin commit. It is a dry run unless `--apply`. `drift` never writes, and exits 0 when clean, 2 on drift and 1 when it can't run.
 - Each JSON helper prints one JSON object on stdout, which the skills read with jq, and exits 0, or 2 on an error. `rfc-preflight` lists what stops an implementation in its `problems` and exits 1 when there is any. Exit 1 also means no RFC found for `rfc-resolve`, no matching entry for `rfc-braindump-remove`, and a missing or logged-out tool for `tool-probe`.
-- Only `load_frontmatter()` in `frontmatter.py` parses YAML, the frontmatter of an RFC, with the vendored PyYAML and a loader that keeps every plain scalar a string and refuses aliases.
+- Only `frontmatter.py` parses YAML, the frontmatter of an RFC: `load_rfc()` reads it from a file and `parse_rfc()` from bytes, such as a git blob, both through one loader that uses the vendored PyYAML, keeps every plain scalar a string and refuses aliases. `load_frontmatter()` reads through `load_rfc()`.
 
 **Package layout.** `scripts/bytewyrd/` holds the bootstrap, nine shared modules, and one module per command in `commands/`. Every module but the bootstrap is typed and checked with `mypy --strict`. The shared modules never exit the process: each command's `main(argv)` returns its exit code.
 
@@ -81,7 +81,7 @@ Current plugin-local skills:
 | `fs` | Work-tree files: whether a seed target exists, a symlinked directory on its path, creating it without following a symlink, and reading a file as drift does; plus the JSON helpers' line-splitting and working-directory helpers |
 | `detect` | Detection, for scaffold and drift: a component for each tracked (language, directory) that gets a CI job, and a reason and a fix line for each manifest that gets none |
 | `seed` | The seed targets and their templates, `render()`, the stamps and their hashes, the plugin commit, and the checks for an existing PR template, workflow or `@AGENTS.md` line |
-| `frontmatter` | `load_frontmatter()` and its loader. It is the only module that imports `yaml`, at module level, so a command that parses no frontmatter never loads it |
+| `frontmatter` | `load_rfc()`, `parse_rfc()` and `load_frontmatter()`, which read an RFC's fields and `implemented_by` list from a file or from bytes such as a git blob, and their loader. It is the only module that imports `yaml`, at module level, so a command that parses no frontmatter never loads it |
 | `frontmatter_edit` | Line edits of an RFC's frontmatter without parsing the YAML: the lines of a key, found by their first field as awk's `$1` reads it, are replaced, and one can be added before the closing `---`. `rfc-set-status` and `rfc-add-implemented-by` write RFCs through it |
 | `rfcs` | The RFC rules the commands share: where RFCs live, which names are RFCs and which are plans, the statuses and the older names they still read, and the text patterns, such as the `## Decision log` heading, that the commands read an RFC's body by |
 | `jsonout` | The JSON helpers' jq-compatible output, their `json_main()`, and the emitters for errors and tool probes |
@@ -122,7 +122,7 @@ Agents → spawned as subtask processes. Receive a goal and a tool allow-list fr
 
 `SessionStart` hook (`startup|clear|compact`) → `hooks/always-on-rules.json` → the six conventions, as `additionalContext`.
 
-`/rfc-implement` (skill) → `bw rfc-preflight` against the remote's default branch → `superpowers:writing-plans` → `docs/rfcs/<rfc-id>.plan.md` → superpowers carries out the plan → `/docs-review --auto` → the pull request → `bw rfc-add-implemented-by`, and `bw rfc-set-status` to `Implemented` when no acceptance criterion remains.
+`/rfc-implement` (skill) → `bw rfc-preflight` against the remote's default branch → `superpowers:writing-plans` → `docs/rfcs/<rfc-id>.plan.md` → superpowers carries out the plan → the security check, when the RFC has a Security section → `/docs-review --auto` → the pull request → `bw rfc-add-implemented-by`, and `bw rfc-set-status` to `Implemented` when no acceptance criterion remains.
 
 `/bytewyrd:scaffold` (skill) → `bw scaffold` → `templates/scaffold/*.tpl` → `AGENTS.md`, `CLAUDE.md`, `.github/PULL_REQUEST_TEMPLATE.md` and `.github/workflows/ci.yml` in the consumer repository, each only if missing.
 
@@ -149,7 +149,7 @@ Agents → spawned as subtask processes. Receive a goal and a tool allow-list fr
 | Script language | Python 3.11 or newer with the standard library and a vendored pure-Python PyYAML 6.0.3, behind the POSIX-sh launcher `scripts/bw`; nothing installs at run time | The 0.2.x sync scripts already needed Python 3.11 for `tomllib`, while the bash scripts needed bash 4, jq and GNU/BSD workarounds, and Claude Code installs only npm and Bun packages for a plugin (RFC `2026-11-09-scaffold-and-drift`, Language policy) |
 | Repository seeding | `scaffold` seeds at most four stamped files once; `drift` checks them, read-only, with CI exit codes | Merging plugin content into consumer files on every run caused the 0.2.x defects; a seeded file belongs to the project, and drift reports what changed instead of rewriting it |
 | Always-on conventions | Six factual statements in `hooks/always-on-rules.json`, emitted as SessionStart `additionalContext` and capped at 2,000 characters in CI | A small always-on context serves better than a large one, and skills alone often go uninvoked, so the rules name the skills that hold the detail |
-| Companion plugins | `github`, `context7` and `code-review` are hard `dependencies` | Installing bytewyrd installs them; the cost is that bytewyrd doesn't load while one is missing or disabled |
+| Companion plugins | `github`, `context7`, `code-review` and `superpowers` are hard `dependencies` | Installing bytewyrd installs them; the cost is that bytewyrd doesn't load while one is missing or disabled |
 | Plugin installation scope | User scope only (`~/.claude/settings.json`); `/bytewyrd:scaffold` does not write `enabledPlugins` or `extraKnownMarketplaces` to project settings | See note below |
 
 ### Plugin installation scope — extended note
