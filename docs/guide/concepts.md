@@ -24,21 +24,13 @@ The [Agents reference](reference/agents.md) lists every agent with its role and 
 
 ## The hook system
 
-The plugin ships three hooks that fire automatically during Claude Code's session lifecycle. Hooks run outside Claude's context — they are shell commands, not agent tasks. Every one exits 0, so none of them blocks a session.
+The plugin ships one hook, which fires automatically during Claude Code's session lifecycle. Hooks run outside Claude's context: they are shell commands, not agent tasks. This one exits 0, so it never blocks a session.
 
 **`SessionStart` — always-on rules**
 
-Fires when a session starts, after `/clear`, and after a compaction. Prints [`hooks/always-on-rules.json`](../../hooks/always-on-rules.json), which adds five short workflow conventions to Claude's context: evidence, decisions, design, git, and long-running processes. It also points Claude at the `best-practices` skill. This hook needs no Python.
+Fires when a session starts, after `/clear`, and after a compaction. Prints [`hooks/always-on-rules.json`](../../hooks/always-on-rules.json), which adds six short workflow conventions to Claude's context: evidence, decisions, design, git, long-running processes and docs. It also points Claude at the `best-practices` skill. This hook needs no Python.
 
-**`SubagentStop` — feature-engineer reminder**
-
-Fires whenever a `bytewyrd:feature-engineer` subagent finishes. Runs an `echo` that carries a reminder: if the implemented feature affects user-visible behavior, ask the user to run `/docs-review`. Then runs `scripts/bw state-touch last-feature-engineer-stop`, which creates a sentinel file (`.bytewyrd/last-feature-engineer-stop`) that the compact reminder below reads. `state-touch` is the only writer into `.bytewyrd/`. It refuses to write through a symlink, and it adds a `.gitignore` there so git ignores the folder.
-
-**`SessionStart` — compact reminder**
-
-Fires when a session starts from a compaction. Runs `scripts/bw compact-reminder`, which checks whether a `feature-engineer` agent finished in the last 24 hours without a later `/docs-review` run. If so, it prints a reminder that Claude should ask you to run `/docs-review` against the implemented files. `/docs-review` removes the sentinel when it finishes. The sentinel is a file, not conversation text, so this reminder survives context compaction.
-
-The two hooks that run `scripts/bw` need Python 3.11 or newer. Without it they print one line to stderr and the session carries on. See [Requirements](installation.md#requirements).
+The docs convention is what keeps the guide current. In a repository whose `docs/guide/` holds Markdown pages, Claude runs `/docs-review --auto` on the branch's changes once a change is implemented, before its pull request is ready to merge. Earlier versions of the plugin used a `SubagentStop` hook and a compact reminder to ask you to run `/docs-review`; both are gone.
 
 For full hook details, see [Hooks reference](reference/hooks.md).
 
@@ -50,15 +42,17 @@ For any work that involves design decisions — new features, architectural chan
 
 **Why RFC-first?**
 
-1. Explicit trade-offs. Writing down the options before you commit to one forces the reasoning to be visible. It is much cheaper to reject a design on paper than to rewrite it after implementation.
-2. Audit trail. `docs/rfcs/` is a searchable record of why decisions were made, not just what was built. When you come back to a system six months later, the RFC tells you what was considered and why the current approach was chosen.
-3. Agent alignment. The `feature-engineer` agent follows the RFC's implementation spec exactly. An unambiguous spec produces a predictable implementation; a vague spec produces guesses.
+1. Explicit trade-offs. Writing down the options before you commit to one makes the reasoning visible. Rejecting a design on paper costs less than rewriting it after implementation.
+2. Audit trail. `docs/rfcs/` is a searchable record of why decisions were made, not just what was built. Each RFC's decision log records every choice and who made it, and its `implemented_by` field lists the pull requests that built it.
+3. Agreed scope. An RFC defines the contracts and the acceptance criteria. The implementation plan follows them, and the agents carrying it out stop and ask you when the work would contradict the RFC.
 
 **What the lifecycle looks like from your perspective:**
 
-A quick idea goes into `docs/rfc-braindump.md` via `/rfc-braindump`. When you are ready to design it, `/rfc-new` handles the full authoring and review loop — `rfc-architect` writes the RFC, domain-specific agents review it, `/rfc-consensus-review` synthesizes findings and walks you through design opinions. When you are satisfied, `/rfc-approve` locks the design. Then `/rfc-implement` builds it.
+A quick idea goes into `docs/rfc-braindump.md` via `/rfc-braindump`. When you are ready to design it, `/rfc-new` has `rfc-architect` write the RFC, asks you the questions it can't answer, and has independent agents review it. You open a pull request for the RFC; while it is open the RFC is a draft, and merging it accepts the RFC. Then `/rfc-implement` writes a plan against the code as it is at that time, you approve the plan, and agents carry it out until a pull request is open.
 
-You spend your time reviewing and approving, not writing boilerplate or managing review logistics.
+The RFC records the design; the plan records how it was built. An RFC holds no file list or step-by-step instructions, so it stays short enough to decide on and doesn't go out of date before implementation starts.
+
+You spend your time answering questions, reviewing and merging, not writing boilerplate or managing review logistics.
 
 For the full user-facing guide, see [How to use the RFC process](how-to/rfc-process.md). For the skill command reference, see [RFC workflow](how-to/rfc-workflow.md).
 
