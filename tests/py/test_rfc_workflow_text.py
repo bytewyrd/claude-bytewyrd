@@ -159,3 +159,30 @@ def test_rfc_review_spawns_distinct_reviewers() -> None:
 def test_removed_skills_are_gone() -> None:
     assert not (SKILLS / "rfc-approve").exists()
     assert not (SKILLS / "rfc-consensus-review").exists()
+
+
+RUN_RULES = (
+    "- Work in the current checkout. Don't create another worktree or switch branches.",
+    "- The RFC decides the scope, the contracts and the logged decisions; this plan decides everything else."
+    " If a task would contradict the RFC, stop and tell the developer what conflicts. Don't settle it yourself.",
+    "- Before the first task, run the project's tests. If they already fail, stop and report it.",
+    "- Stop for an irreversible or destructive operation, a security-sensitive action, a side effect outside this"
+    " checkout that would normally need permission, or a plan too broken to follow. Pushing the feature branch"
+    " and opening its pull request are not among them: /rfc-implement does both.",
+    "- End after the final whole-branch code review and its fixes: report the rulings you made,"
+    " and don't use finishing-a-development-branch.",
+)
+
+
+def test_rfc_implement_holds_the_run_rules() -> None:
+    lines = (SKILLS / "rfc-implement" / "SKILL.md").read_text().split("\n")
+    for rule in RUN_RULES:
+        assert rule in lines, rule
+
+
+def test_rfc_implement_uses_superpowers_and_preflight() -> None:
+    text = (SKILLS / "rfc-implement" / "SKILL.md").read_text()
+    for name in ("superpowers:writing-plans", "rfc-preflight", "rfc-add-implemented-by", "docs-review"):
+        assert name in text, name
+    for name in ("feature-engineer", "disable-model-invocation"):
+        assert name not in text, name
