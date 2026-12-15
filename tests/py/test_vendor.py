@@ -56,7 +56,7 @@ PROBE = """
 import json, sys
 sys.path.insert(0, sys.argv[1])
 from bytewyrd import __main__ as bootstrap
-assert bootstrap.main(["__main__.py", "compact-reminder"]) == 0
+assert bootstrap.main(["__main__.py", "state-touch", "probe"]) == 0
 import yaml
 print(json.dumps([yaml.__file__, yaml.__version__, yaml.__with_libyaml__]))
 """
@@ -123,7 +123,7 @@ def package_modules():
 # modules other than frontmatter.
 NO_YAML = [
     *("bytewyrd." + m for m in ("cli", "git", "fs", "detect", "seed", "jsonout")),
-    *("bytewyrd.commands." + m for m in ("scaffold", "state_touch", "compact_reminder")),
+    *("bytewyrd.commands." + m for m in ("scaffold", "state_touch")),
 ]
 
 # Imports one module, with scripts and scripts/_vendor first on sys.path as the

@@ -30,7 +30,6 @@ CLASS_A = [
     ("scaffold", "--apply"),
     ("drift",),
     ("drift", "--strict"),
-    ("compact-reminder",),
     ("state-touch",),
     ("state-touch", "last-feature-engineer-stop"),
     ("state-touch", "--rm", "last-feature-engineer-stop"),
@@ -100,15 +99,15 @@ def test_launcher_takes_the_highest_versioned_name_trusted_without_asking(want, 
     for name in VERSIONED[VERSIONED.index(want) :]:
         stubs.python(stubs.bin, name, "old")
     stubs.python(stubs.bin, "python3", "new")
-    got = run_bw("compact-reminder", env=stubs.env())
-    assert got == (0, ran(want, *EXEC, "compact-reminder"), b"")
+    got = run_bw("drift", env=stubs.env())
+    assert got == (0, ran(want, *EXEC, "drift"), b"")
     assert stubs.logged() == want + " exec\n"
 
 
 def test_launcher_takes_python3_last_and_asks_it(stubs, run_bw):
     stubs.python(stubs.bin, "python3", "new")
-    got = run_bw("compact-reminder", env=stubs.env())
-    assert got == (0, ran("python3", *EXEC, "compact-reminder"), b"")
+    got = run_bw("drift", env=stubs.env())
+    assert got == (0, ran("python3", *EXEC, "drift"), b"")
     assert stubs.logged() == "python3 report\npython3 exec\n"
 
 
@@ -195,6 +194,12 @@ UNKNOWN_NAMES = [
 ]
 
 
+def test_launcher_refuses_compact_reminder(stubs, run_bw):
+    stubs.python(stubs.bin, "python3.15", "new")
+    assert run_bw("compact-reminder", env=stubs.env()) == (1, b"", b"bw: unknown command: compact-reminder\n")
+    assert stubs.logged() == ""
+
+
 @pytest.mark.parametrize("name", UNKNOWN_NAMES)
 def test_launcher_rejects_an_unknown_name_before_any_interpreter_starts(name, stubs, run_bw):
     stubs.python(stubs.bin, "python3.15", "new")
@@ -211,7 +216,9 @@ def test_launcher_without_a_name_prints_the_usage_line_and_exits_1(stubs, run_bw
 # --- -I -S -B ----------------------------------------------------------------
 
 
-def test_launcher_with_a_venv_interpreter_runs_no_pth_file_and_writes_no_pycache(tmp_path, run_child, run_bw, bw_env):
+def test_launcher_with_a_venv_interpreter_runs_no_pth_file_and_writes_no_pycache(
+    tmp_path, run_child, run_bw, bw_env, project
+):
     venv = tmp_path / "venv"
     assert run_child([sys.executable, "-m", "venv", "--without-pip", venv]).returncode == 0
     venv_py = venv / "bin" / "python"
@@ -237,9 +244,7 @@ def test_launcher_with_a_venv_interpreter_runs_no_pth_file_and_writes_no_pycache
     env = {**bw_env, "BYTEWYRD_PYTHON": str(venv_py)}
     launcher = scripts / "bw"
     assert run_bw("state-touch", "last-feature-engineer-stop", env=env, launcher=launcher) == (0, b"", b"")
-    got = run_bw("compact-reminder", env=env, launcher=launcher)
-    assert (got.returncode, got.stderr) == (0, b"")
-    assert b"Ask the user to run /docs-review" in got.stdout
+    assert (project / ".bytewyrd" / "last-feature-engineer-stop").is_file()
     assert not marker.exists()
     assert list((tmp_path / "plugin").rglob("__pycache__")) == []
 
