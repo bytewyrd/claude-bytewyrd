@@ -12,8 +12,14 @@ REPO = Path(__file__).resolve().parents[2]
 RFC_PROCESS = REPO / "skills" / "rfc-process" / "references" / "rfc-process.md"
 AGENTS = REPO / "agents"
 
-# Commands and files that the design-only RFCs removed.
-REMOVED_NAMES = ("rfc-consensus-review", "rfc-approve", "/rfc-reviews", "last-feature-engineer-stop")
+# Commands, hooks and files that the design-only RFCs removed.
+REMOVED_NAMES = (
+    "rfc-consensus-review",
+    "rfc-approve",
+    "/rfc-reviews",
+    "last-feature-engineer-stop",
+    "compact-reminder",
+)
 
 RFC_PROCESS_HEADINGS = (
     "## What an RFC is",
@@ -34,7 +40,9 @@ RFC_PROCESS_HEADINGS = (
 
 def _sections(text: str) -> dict[str, str]:
     """TEXT split at its "## " lines: each heading line maps to the lines up to
-    the next one, and "" maps to the lines before the first."""
+    the next one, and "" maps to the lines before the first. Unlike
+    rfcs.section(), it doesn't skip fenced code blocks: at the time of
+    writing the reference has no "## " line inside a fence."""
     parts: dict[str, list[str]] = {"": []}
     current = ""
     for line in text.split("\n"):
@@ -47,13 +55,13 @@ def _sections(text: str) -> dict[str, str]:
 
 
 def test_rfc_process_has_its_sections() -> None:
-    lines = RFC_PROCESS.read_text().split("\n")
+    lines = RFC_PROCESS.read_text(encoding="utf-8").split("\n")
     for heading in RFC_PROCESS_HEADINGS:
         assert heading in lines, heading
 
 
 def test_rfc_process_names_the_new_statuses_only() -> None:
-    text = RFC_PROCESS.read_text()
+    text = RFC_PROCESS.read_text(encoding="utf-8")
     for status in ("Accepted", "Implemented", "Dropped"):
         assert status in text, status
     for heading, body in _sections(text).items():
@@ -67,7 +75,7 @@ def test_rfc_process_names_the_new_statuses_only() -> None:
 
 
 def test_rfc_template_frontmatter_parses() -> None:
-    text = RFC_PROCESS.read_text()
+    text = RFC_PROCESS.read_text(encoding="utf-8")
     match = re.search(r"^```yaml\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
     assert match, "no yaml block"
     data = ("---\n" + match.group(1) + "---\n").encode()
@@ -77,7 +85,7 @@ def test_rfc_template_frontmatter_parses() -> None:
 
 
 def _agent_frontmatter(name: str) -> dict[str, object]:
-    text = (AGENTS / ("%s.md" % name)).read_text()
+    text = (AGENTS / ("%s.md" % name)).read_text(encoding="utf-8")
     data = yaml.safe_load(text.split("---\n")[1])
     assert isinstance(data, dict)
     return data
@@ -92,7 +100,7 @@ def _mentions_of_removed_names(top: str) -> list[str]:
         if not path.is_file():
             continue
         rel = path.relative_to(REPO)
-        for number, line in enumerate(path.read_text(errors="replace").split("\n"), 1):
+        for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").split("\n"), 1):
             if top == "agents" and line.startswith("<!-- 20"):
                 continue
             if any(name in line for name in REMOVED_NAMES):
@@ -124,7 +132,7 @@ SKILLS = REPO / "skills"
 
 
 def test_rfc_new_template_has_the_six_headings() -> None:
-    text = (SKILLS / "rfc-new" / "SKILL.md").read_text()
+    text = (SKILLS / "rfc-new" / "SKILL.md").read_text(encoding="utf-8")
     match = re.search(r"^```markdown\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
     assert match, "no markdown block"
     template = match.group(1)
@@ -144,7 +152,7 @@ def test_rfc_new_template_has_the_six_headings() -> None:
 
 
 def test_rfc_review_spawns_distinct_reviewers() -> None:
-    text = (SKILLS / "rfc-review" / "SKILL.md").read_text()
+    text = (SKILLS / "rfc-review" / "SKILL.md").read_text(encoding="utf-8")
     for agent in ("bytewyrd:rfc-cold-reader", "bytewyrd:rfc-checker", "bytewyrd:security-engineer"):
         assert agent in text, agent
     assert "five" not in text
@@ -169,13 +177,13 @@ RUN_RULES = (
 
 
 def test_rfc_implement_holds_the_run_rules() -> None:
-    lines = (SKILLS / "rfc-implement" / "SKILL.md").read_text().split("\n")
+    lines = (SKILLS / "rfc-implement" / "SKILL.md").read_text(encoding="utf-8").split("\n")
     for rule in RUN_RULES:
         assert rule in lines, rule
 
 
 def test_rfc_implement_uses_superpowers_and_preflight() -> None:
-    text = (SKILLS / "rfc-implement" / "SKILL.md").read_text()
+    text = (SKILLS / "rfc-implement" / "SKILL.md").read_text(encoding="utf-8")
     for name in ("superpowers:writing-plans", "rfc-preflight", "rfc-add-implemented-by", "docs-review"):
         assert name in text, name
     for name in ("feature-engineer", "disable-model-invocation"):
@@ -183,7 +191,7 @@ def test_rfc_implement_uses_superpowers_and_preflight() -> None:
 
 
 def test_docs_review_has_no_gate_and_an_auto_mode() -> None:
-    text = (SKILLS / "docs-review" / "SKILL.md").read_text()
+    text = (SKILLS / "docs-review" / "SKILL.md").read_text(encoding="utf-8")
     assert "Phase 5 — Approval gate" not in text
     assert "state-touch" not in text
     assert "--auto" in text
@@ -192,18 +200,18 @@ def test_docs_review_has_no_gate_and_an_auto_mode() -> None:
 
 def test_rfc_scopes_read_plans() -> None:
     for skill in ("docs-review", "refactor"):
-        assert ".plan.md" in (SKILLS / skill / "SKILL.md").read_text(), skill
+        assert ".plan.md" in (SKILLS / skill / "SKILL.md").read_text(encoding="utf-8"), skill
 
 
 def test_rfc_summary_reads_the_default_branch_and_open_prs() -> None:
-    text = (SKILLS / "rfc-summary" / "SKILL.md").read_text()
+    text = (SKILLS / "rfc-summary" / "SKILL.md").read_text(encoding="utf-8")
     assert "--ref" in text
     assert "list_pull_requests" in text
     assert "pull_request_read" in text
 
 
 def test_rfc_drop_refuses_implemented() -> None:
-    text = (SKILLS / "rfc-drop" / "SKILL.md").read_text()
+    text = (SKILLS / "rfc-drop" / "SKILL.md").read_text(encoding="utf-8")
     assert re.search(r"Implemented.*(cannot|can't|refus)", text)
     assert "create_pull_request" in text
 
@@ -221,19 +229,33 @@ def test_no_rfc_has_an_old_status() -> None:
 
 GUIDE = REPO / "docs" / "guide"
 INSTALLATION = GUIDE / "installation.md"
+UPGRADE_NOTE = "### Upgrading to design-only RFCs"
 
 
 def test_upgrade_note_exists() -> None:
-    text = INSTALLATION.read_text()
-    assert "### Upgrading to design-only RFCs" in text.split("\n")
+    text = INSTALLATION.read_text(encoding="utf-8")
+    assert UPGRADE_NOTE in text.split("\n")
     assert "superpowers@claude-plugins-official" in text
+
+
+def _outside_the_upgrade_note(lines: list[str]) -> list[tuple[int, str]]:
+    """(number, line) for each of LINES outside the upgrade note, the one
+    place where the guide names what was removed."""
+    kept, inside = [], False
+    for number, line in enumerate(lines, 1):
+        if line.startswith("#"):
+            inside = line == UPGRADE_NOTE
+        if not inside:
+            kept.append((number, line))
+    return kept
 
 
 def test_guide_names_no_removed_command() -> None:
     found = []
     for path in sorted(GUIDE.rglob("*.md")) + [REPO / "README.md"]:
-        for number, line in enumerate(path.read_text().split("\n"), 1):
-            for name in ("/rfc-approve", "/rfc-consensus-review", "compact-reminder"):
+        lines = path.read_text(encoding="utf-8").split("\n")
+        for number, line in _outside_the_upgrade_note(lines):
+            for name in REMOVED_NAMES:
                 if name in line:
                     found.append("%s:%d: %s" % (path.relative_to(REPO), number, name))
     assert found == []

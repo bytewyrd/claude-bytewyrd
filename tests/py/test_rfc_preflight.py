@@ -2,7 +2,6 @@
 before an RFC is implemented, run against a hermetic git repository."""
 
 import json
-import os
 import subprocess
 from pathlib import Path
 
@@ -82,13 +81,8 @@ def git(*args):
 
 
 @pytest.fixture
-def repo(tmp_path, monkeypatch):
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
-    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
-    for var in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY"):
-        monkeypatch.delenv(var, raising=False)
-    monkeypatch.chdir(tmp_path)
+def repo(tmp_path, hermetic_git):
+    """A git repository here with an empty docs/rfcs/ and one commit."""
     git("init", "-q")
     Path("docs/rfcs").mkdir(parents=True)
     Path("README").write_text("x\n")
@@ -209,36 +203,30 @@ def feedback():
 
 
 NOT_ON = "docs/rfcs/%s is not on HEAD: an RFC is accepted when its pull request is merged" % NAME
+OPEN_QUESTIONS = "%s has open questions; answer them in an amendment before implementing" % STEM
 
 
 @pytest.mark.parametrize(
     ("setup", "problems"),
     [
-        (uncommitted, [NOT_ON]),
-        (draft, ["%s is marked Draft on HEAD, so nobody accepted it: decide whether to accept it or drop it" % STEM]),
-        (done, ["%s is already implemented" % STEM]),
-        (dropped, ["%s was dropped: Superseded by b." % STEM]),
-        (unrecognized, ["%s has an unrecognized status on HEAD: Pending" % STEM]),
-        (
+        pytest.param(uncommitted, [NOT_ON], id="uncommitted"),
+        pytest.param(
+            draft,
+            ["%s is marked Draft on HEAD, so nobody accepted it: decide whether to accept it or drop it" % STEM],
+            id="draft",
+        ),
+        pytest.param(done, ["%s is already implemented" % STEM], id="done"),
+        pytest.param(dropped, ["%s was dropped: Superseded by b." % STEM], id="dropped"),
+        pytest.param(unrecognized, ["%s has an unrecognized status on HEAD: Pending" % STEM], id="unrecognized"),
+        pytest.param(
             differs,
             ["docs/rfcs/%s differs from HEAD: change an accepted RFC in a pull request of its own" % NAME],
+            id="differs",
         ),
-        (only_comment, ["%s has open questions; answer them in an amendment before implementing" % STEM]),
-        (open_question, ["%s has open questions; answer them in an amendment before implementing" % STEM]),
-        (no_open_questions, ["%s has no Open questions section" % STEM]),
-        (feedback, ["unanswered FEEDBACK: comment at line 15"]),
-    ],
-    ids=[
-        "uncommitted",
-        "draft",
-        "done",
-        "dropped",
-        "unrecognized",
-        "differs",
-        "only-comment",
-        "open-question",
-        "no-open-questions",
-        "feedback",
+        pytest.param(only_comment, [OPEN_QUESTIONS], id="only-comment"),
+        pytest.param(open_question, [OPEN_QUESTIONS], id="open-question"),
+        pytest.param(no_open_questions, ["%s has no Open questions section" % STEM], id="no-open-questions"),
+        pytest.param(feedback, ["unanswered FEEDBACK: comment at line 15"], id="feedback"),
     ],
 )
 def test_preflight_problems(run, setup, problems):

@@ -1,27 +1,16 @@
 """Tests for bytewyrd.rfcs (the RFC rules) and the git helpers it reads
 branches through, ref_blob() and ref_names()."""
 
-import os
+import re
 import subprocess
 
 import pytest
 
-from bytewyrd import git, rfcs
+from bytewyrd import cli, git, rfcs
 
 
 def run_git(*args):
     subprocess.run(["git", *args], check=True, capture_output=True)
-
-
-@pytest.fixture
-def hermetic_git(tmp_path, monkeypatch):
-    """Keep the developer's git configuration and any enclosing repository out."""
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
-    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
-    for var in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY"):
-        monkeypatch.delenv(var, raising=False)
-    monkeypatch.chdir(tmp_path)
 
 
 def test_is_plan_and_is_rfc_name():
@@ -68,8 +57,6 @@ def test_section_stops_at_the_next_h2_outside_fences():
 
 
 def test_has_heading_skips_fences():
-    import re
-
     pattern = re.compile(r"## Foo")
     assert rfcs.has_heading("x\n## Foo\n", pattern)
     assert not rfcs.has_heading("```\n## Foo\n```\n", pattern)
@@ -96,3 +83,20 @@ def test_ref_blob_and_ref_names(tmp_path, hermetic_git):
     assert git.ref_blob(root, "HEAD", "docs/rfcs") is None
     assert git.ref_names(root, "nope", "docs/rfcs") is None
     assert git.ref_names(root, "HEAD", "docs/none") == []
+
+
+def test_ref_names_raises_when_ls_tree_fails(tmp_path, hermetic_git, monkeypatch):
+    run_git("init", "-q")
+    (tmp_path / "a").write_text("a")
+    run_git("add", "-A")
+    run_git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x")
+    real = git._git
+
+    def failing_ls_tree(cwd, *args, **kwargs):
+        if args[0] == "ls-tree":
+            return subprocess.CompletedProcess(args, 128, b"", b"fatal")
+        return real(cwd, *args, **kwargs)
+
+    monkeypatch.setattr(git, "_git", failing_ls_tree)
+    with pytest.raises(cli.BwError, match="git ls-tree failed"):
+        git.ref_names(str(tmp_path), "HEAD", "docs/rfcs")

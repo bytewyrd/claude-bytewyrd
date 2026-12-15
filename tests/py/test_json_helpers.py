@@ -405,14 +405,10 @@ def run_git(*args):
     subprocess.run(["git", *args], check=True, capture_output=True)
 
 
-@pytest.fixture
-def hermetic_git(tmp_path, monkeypatch):
-    """Keep the developer's git configuration and any enclosing repository out."""
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
-    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
-    for var in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY"):
-        monkeypatch.delenv(var, raising=False)
+def commit_all(message="x"):
+    """Stage everything here and commit it as a throwaway author."""
+    run_git("add", "-A")
+    run_git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", message)
 
 
 @pytest.fixture
@@ -421,8 +417,7 @@ def repo(hermetic_git):
     run_git("init", "-q")
     for name in ("2026-01-01-alpha", "2026-02-01-beta", "2026-03-01-gamma"):
         Path("docs/rfcs/%s.md" % name).write_text("---\nrfc: %s\n---\n" % name)
-    run_git("add", "-A")
-    run_git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x")
+    commit_all()
 
 
 def label(out):
@@ -514,15 +509,22 @@ def test_resolve_without_rfc_files_exits_1(call, hermetic_git):
 def test_resolve_skips_plans_when_guessing(call, repo):
     # The plan sorts after gamma.md, so without the skip it would be picked.
     Path("docs/rfcs/2026-03-01-gamma.plan.md").write_text("x")
-    run_git("add", "-A")
-    run_git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "plan")
+    commit_all("plan")
     assert label(call(rfc_resolve)[1]) == "RFC 2026-03-01-gamma (most recently dated file)"
+
+
+def test_resolve_picks_the_rfc_when_it_and_its_plan_are_both_modified(call, repo):
+    Path("docs/rfcs/2026-02-01-beta.plan.md").write_text("x")
+    commit_all("plan")
+    for path in ("docs/rfcs/2026-02-01-beta.md", "docs/rfcs/2026-02-01-beta.plan.md"):
+        with open(path, "a") as f:
+            f.write("more\n")
+    assert label(call(rfc_resolve)[1]) == "RFC 2026-02-01-beta (unique modified file)"
 
 
 def test_resolve_ignores_a_modified_plan(call, repo):
     Path("docs/rfcs/2026-03-01-gamma.plan.md").write_text("x")
-    run_git("add", "-A")
-    run_git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "plan")
+    commit_all("plan")
     with open("docs/rfcs/2026-03-01-gamma.plan.md", "a") as f:
         f.write("more\n")
     assert label(call(rfc_resolve)[1]) == "RFC 2026-03-01-gamma (most recently dated file)"
@@ -906,8 +908,7 @@ def test_summary_reports_implemented_by(call):
 def test_summary_reads_a_ref(call, hermetic_git):
     run_git("init", "-q")
     write_rfc("a.md", "rfc: a\nstatus: Accepted\ncreated: 2026-01-01\n")
-    run_git("add", "docs/rfcs/a.md")
-    run_git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x")
+    commit_all()
     write_rfc("a.md", "rfc: a\nstatus: Dropped\ncreated: 2026-01-01\n")
     write_rfc("b.md", "rfc: b\nstatus: Accepted\ncreated: 2026-01-02\n")
     code, out, err = call(rfc_summary, "--ref", "HEAD")
@@ -918,11 +919,27 @@ def test_summary_reads_a_ref(call, hermetic_git):
     assert list(data)[0] == "ref"
 
 
+def test_summary_of_a_ref_skips_plans(call, hermetic_git):
+    run_git("init", "-q")
+    write_rfc("a.md", "rfc: a\nstatus: Accepted\ncreated: 2026-01-01\n")
+    write_rfc("a.plan.md", "rfc: a-plan\nstatus: Accepted\ncreated: 2026-01-01\n")
+    commit_all()
+    data = json.loads(call(rfc_summary, "--ref", "HEAD")[1])
+    assert ([r["rfc"] for r in data["rfcs"]], data["warnings"]) == (["a"], [])
+
+
+def test_summary_of_a_ref_warns_about_a_blob_it_can_t_read(call, hermetic_git):
+    run_git("init", "-q")
+    write_rfc("a.md", "rfc: a\nstatus: Accepted\n" + "x: y\n" * (1 << 18))  # over 1 MiB
+    commit_all()
+    data = json.loads(call(rfc_summary, "--ref", "HEAD")[1])
+    assert (data["rfcs"], data["warnings"]) == ([], ["Warning: docs/rfcs/a.md — can't be read; skipping."])
+
+
 def test_summary_of_a_ref_without_docs_rfcs_is_empty(call, hermetic_git):
     run_git("init", "-q")
     Path("x.txt").write_text("x")
-    run_git("add", "x.txt")
-    run_git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x")
+    commit_all()
     assert call(rfc_summary, "--ref", "HEAD") == (
         0,
         b'{\n  "ref": "HEAD",\n  "rfcs": [],\n  "warnings": []\n}\n',
