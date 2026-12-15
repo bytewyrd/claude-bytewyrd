@@ -32,7 +32,15 @@ Otherwise update the copy of the default branch:
 git fetch origin "$DEFAULT"
 ```
 
-Step 2 reads the RFC's status from this checkout. If the branch is behind `origin/$DEFAULT`, merge `origin/$DEFAULT` into it first, so the status read is the one on the default branch. If the fetch fails, say that the status read may be out of date, and continue.
+Step 2 reads the RFC's status from this checkout, so bring in the default branch first when this branch is behind it. Merge, never rebase:
+
+```bash
+if [ -n "$(git rev-list -1 "HEAD..origin/$DEFAULT")" ]; then
+  git merge --no-edit "origin/$DEFAULT"
+fi
+```
+
+If the fetch fails, say that the status read may be out of date, and continue.
 
 ### 1. Identify the RFC and reason
 

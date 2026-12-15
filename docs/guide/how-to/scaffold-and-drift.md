@@ -115,7 +115,7 @@ Each line starts with a severity: `ok`, `info`, `warn` or `drift`. Except for `o
 | `pin-changed` | drift | A `uses:` line in `ci.yml` doesn't call the plugin's reusable workflow at the pinned commit. |
 | `ci-skipped` | info | A manifest that gets no CI job, with the reason. |
 | `legacy-*` | drift | Something the 0.2.x setup command left behind, apart from `legacy-rfc-status`. See below. |
-| `legacy-rfc-status` | warn | An RFC that still stores `Draft`, `Approved` or `Done`, which the RFC process no longer writes. The fix line names the status to set, or, for `Draft`, says to drop the RFC instead. |
+| `legacy-rfc-status` | warn | An RFC that still stores `Draft`, `Approved` or `Done`, which the RFC process no longer writes. The fix line names the status to set. For `Draft` it offers two: set `Accepted` if the RFC was approved, or drop it with `/bytewyrd:rfc-drop`. |
 
 The `fix:` lines are for you to review and run; drift never edits a file. For `template-changed`, apply the parts of the diff you want, then replace line 1 with the stamp the fix line prints. For `pin-changed`, set the `uses:` to the call the fix line prints; it also prints a link that compares the old and new commits. Run drift again until it exits 0.
 
