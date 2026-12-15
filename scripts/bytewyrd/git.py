@@ -110,7 +110,8 @@ def dirty(root: str) -> bool:
     return bool(proc.stdout)
 
 
-def _resolves(root: str, ref: str) -> bool:
+def resolves(root: str, ref: str) -> bool:
+    """True when REF names a commit."""
     proc = _git(root, "rev-parse", "--verify", "--quiet", ref + "^{commit}")
     return proc.returncode == 0
 
@@ -136,7 +137,7 @@ def ref_blob(root: str, ref: str, path: str) -> bytes | None:
 def ref_names(root: str, ref: str, directory: str) -> list[str] | None:
     """The sorted basenames of the regular files directly in REF:DIRECTORY,
     or None when REF doesn't name a commit."""
-    if not _resolves(root, ref):
+    if not resolves(root, ref):
         return None
     proc = _git(root, "ls-tree", "-z", ref, "--", directory.rstrip("/") + "/")
     if proc.returncode != 0:

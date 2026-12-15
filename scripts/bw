@@ -28,7 +28,7 @@ shift
 
 case $name in
   scaffold | drift | state-touch | compact-reminder) class=A ;;
-  rfc-add-implemented-by | rfc-braindump-append | rfc-braindump-list | rfc-braindump-remove | rfc-feedback-list | rfc-frontmatter | rfc-resolve | rfc-set-status | rfc-summary | tool-probe) class=B ;;
+  rfc-add-implemented-by | rfc-braindump-append | rfc-braindump-list | rfc-braindump-remove | rfc-feedback-list | rfc-frontmatter | rfc-preflight | rfc-resolve | rfc-set-status | rfc-summary | tool-probe) class=B ;;
   *)
     printf 'bw: unknown command: %s\n' "$name" >&2
     exit 1

@@ -25,6 +25,7 @@ CLASS_B = (
     "rfc-braindump-remove",
     "rfc-feedback-list",
     "rfc-frontmatter",
+    "rfc-preflight",
     "rfc-resolve",
     "rfc-set-status",
     "rfc-summary",
