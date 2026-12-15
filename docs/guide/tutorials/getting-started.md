@@ -106,13 +106,13 @@ Read the RFC. It has six sections: Summary, Why, Proposed solution, Open questio
 
 **Targeted feedback — `/rfc-read-feedback`**
 
-Add `FEEDBACK:` comments directly in the file wherever you want something changed:
+Add `FEEDBACK:` comments directly in the file, each on a line of its own just below the text it is about:
 
 ```markdown
 ## Proposed solution
 
-<!-- FEEDBACK: This couples two concerns. Split the helper into its own module. -->
 The skill will write directly to the main skill file.
+FEEDBACK: This couples two concerns. Split the helper into its own module.
 ```
 
 Then run:
