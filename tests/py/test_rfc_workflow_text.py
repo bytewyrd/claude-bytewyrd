@@ -4,7 +4,6 @@ skills and agents that link to it (RFC 2026-11-18-design-only-rfcs)."""
 import re
 from pathlib import Path
 
-import pytest
 import yaml
 
 from bytewyrd import frontmatter
@@ -101,11 +100,6 @@ def _mentions_of_removed_names(top: str) -> list[str]:
     return found
 
 
-def test_no_agent_names_removed_commands() -> None:
-    assert _mentions_of_removed_names("agents") == []
-
-
-@pytest.mark.xfail(strict=True, reason="skills still name removed commands until Task 14")
 def test_no_agent_or_skill_names_removed_commands() -> None:
     found = []
     for top in ("agents", "skills", "hooks", "templates"):
@@ -199,3 +193,16 @@ def test_docs_review_has_no_gate_and_an_auto_mode() -> None:
 def test_rfc_scopes_read_plans() -> None:
     for skill in ("docs-review", "refactor"):
         assert ".plan.md" in (SKILLS / skill / "SKILL.md").read_text(), skill
+
+
+def test_rfc_summary_reads_the_default_branch_and_open_prs() -> None:
+    text = (SKILLS / "rfc-summary" / "SKILL.md").read_text()
+    assert "--ref" in text
+    assert "list_pull_requests" in text
+    assert "pull_request_read" in text
+
+
+def test_rfc_drop_refuses_implemented() -> None:
+    text = (SKILLS / "rfc-drop" / "SKILL.md").read_text()
+    assert re.search(r"Implemented.*(cannot|can't|refus)", text)
+    assert "create_pull_request" in text
