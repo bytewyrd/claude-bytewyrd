@@ -75,7 +75,7 @@ Ask the user to run `/docs-review <scope-hint>` when:
 
 `/docs-review` spawns the `docs-agent` subagent on Sonnet. It is scoped to `docs/guide/**`, the contributor section, and `README.md` (project-owned) — it never touches `docs/ARCHITECTURE.md`, `docs/CONTRIBUTING.md`, `docs/BEST_PRACTICES.md`, `docs/project-brief.md`, or anything under `docs/rfcs/`. Those files have separate owners.
 
-The skill enforces a seven-phase protocol: resolve scope → coverage audit → drift detection → plan → **approval gate** → apply → report. The approval gate stops the subagent before any mutation; review the plan, approve specific findings, and the subagent applies them one commit at a time.
+The skill runs a six-phase protocol: resolve scope → coverage audit → drift detection → plan → apply → report. There is no approval step: the subagent applies the fixes it may make one commit at a time, and the report lists the plan and everything it didn't fix. With `--auto`, which Claude passes when it starts the skill itself, it reviews only the branch's changes, edits only `docs/guide/**`, and reports `README.md` problems and missing pages without changing them.
 
 ### Session end
 

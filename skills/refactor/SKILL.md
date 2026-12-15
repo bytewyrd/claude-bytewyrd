@@ -75,7 +75,7 @@ The scope hint includes any non-obvious context from the parent conversation. Yo
 **Resolve the scope.** If the scope hint references something that requires resolution (e.g., "recent PR changes", "files about to be touched by RFC 2026-05-10-frobnicate", "the auth module"), resolve it concretely before phase 1:
 
 - **PR / branch references:** `git diff --name-only main...HEAD` (or against the named branch) to enumerate modified files.
-- **RFC references:** read the named RFC file from `docs/rfcs/`, extract the file structure table, and use the listed paths as the scope.
+- **RFC references:** read the named RFC file from `docs/rfcs/`. An RFC with a `## Decision log` heading is in the current format: its scope is the union of the files named in the `**Files:**` blocks of its plans, `docs/rfcs/<rfc-id>.plan.md` and `docs/rfcs/<rfc-id>.<n>.plan.md`. If it has no plan yet, work from its `## Proposed solution` section: list the files and areas it names, and if that leaves more than one candidate location, ask the parent which to target. An older RFC, without that heading, uses the table of files in its implementation section.
 - **Path references:** glob the path; expand to a concrete file list.
 - **Free-text descriptions:** use Grep to locate the relevant code; if multiple candidate locations exist, list them and ask the parent which to target.
 

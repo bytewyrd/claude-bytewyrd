@@ -186,3 +186,16 @@ def test_rfc_implement_uses_superpowers_and_preflight() -> None:
         assert name in text, name
     for name in ("feature-engineer", "disable-model-invocation"):
         assert name not in text, name
+
+
+def test_docs_review_has_no_gate_and_an_auto_mode() -> None:
+    text = (SKILLS / "docs-review" / "SKILL.md").read_text()
+    assert "Phase 5 — Approval gate" not in text
+    assert "state-touch" not in text
+    assert "--auto" in text
+    assert "No guide in docs/guide/; nothing to review." in text
+
+
+def test_rfc_scopes_read_plans() -> None:
+    for skill in ("docs-review", "refactor"):
+        assert ".plan.md" in (SKILLS / skill / "SKILL.md").read_text(), skill
