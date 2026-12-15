@@ -96,6 +96,14 @@ The skill itself does not run the protocol — the spawned subagent does, from s
 
 When the subagent finishes, present its report (Phase 6) verbatim. The report includes the scope, files audited, the plan from Phase 4, the fixes applied with commit SHAs, the findings it did not fix, and, in an automatic run, the paths outside `docs/guide/` that its commits touched. When `/rfc-implement` or another skill started the run, that skill puts the findings that were not fixed, and any such paths, into the pull request description. The user decides what to do with the recommended follow-ups.
 
+In an automatic run, don't rely on the subagent's own list of paths: the check limits that agent, so this session runs it again from the commit recorded in Step 1, and reports every path its output names outside `docs/guide/`:
+
+```bash
+git diff --name-only "$START_SHA"..HEAD | grep -v '^docs/guide/' || true
+```
+
+Any path it prints is reported as a problem, in this session's own words, even when the subagent's report doesn't mention it.
+
 ---
 
 # Documentation review protocol (passed as the subagent's prompt)
