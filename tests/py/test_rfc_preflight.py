@@ -309,3 +309,32 @@ def test_preflight_errors(run):
     )
     assert run("docs/rfcs/missing.md", "--ref", "HEAD")[0] == 2
     assert run(PATH, "--ref", "nope") == (2, {"error": "rfc-preflight: cannot read nope"})
+
+
+def test_preflight_lists_several_problems_in_the_contract_s_order(run):
+    commit(rfc("Draft", body=with_open_questions("## Open questions\n\nWhich one?\n")))
+    Path("docs/rfcs", NAME).write_text(
+        rfc("Draft", body=with_open_questions("## Open questions\n\nWhich one?\n")).replace(
+            "Text.\n", "Text.\n\nFEEDBACK: why?\n"
+        )
+    )
+    code, data = run(PATH, "--ref", "HEAD")
+    assert (code, data["problems"]) == (
+        1,
+        [
+            "%s is marked Draft on HEAD, so nobody accepted it: decide whether to accept it or drop it" % STEM,
+            "docs/rfcs/%s differs from HEAD: change an accepted RFC in a pull request of its own" % NAME,
+            "%s has open questions; answer them in an amendment before implementing" % STEM,
+            "unanswered FEEDBACK: comment at line 15",
+        ],
+    )
+
+
+def test_preflight_names_a_file_outside_docs_rfcs_by_its_own_path(run):
+    Path("notes").mkdir()
+    Path("notes", NAME).write_text(rfc())
+    code, data = run("notes/" + NAME, "--ref", "HEAD")
+    assert (code, data["problems"]) == (
+        1,
+        ["notes/%s is not on HEAD: an RFC is accepted when its pull request is merged" % NAME],
+    )
