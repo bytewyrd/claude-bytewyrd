@@ -18,21 +18,21 @@ claude plugin install superpowers@claude-plugins-official
 
 ---
 
-A Claude Code plugin that wires up a complete, opinionated development workflow — slash-command skills, 48 specialist agents, an RFC-driven design process, and cross-session best-practices tracking — into any project with a single command. Built by Bytewyrd for its own projects; the conventions are generic enough that any team can adopt them.
+A Claude Code plugin that wires up a complete, opinionated development workflow — slash-command skills, 50 specialist agents, an RFC-driven design process, and cross-session best-practices tracking — into any project with a single command. Built by Bytewyrd for its own projects; the conventions are generic enough that any team can adopt them.
 
 Install once. Run `/bytewyrd:scaffold`. Everything else follows.
 
 ## What you get
 
-**17 skills** covering the full development lifecycle — from project setup to design review to deliberate refactoring. Fifteen are commands you run; `rfc-process` and `best-practices` are reference skills that Claude reads from the plugin when it needs them.
+**16 skills** covering the full development lifecycle — from project setup to design review to deliberate refactoring. Fourteen are commands you run; `rfc-process` and `best-practices` are reference skills that Claude reads from the plugin when it needs them.
 
-**48 specialist agents** — each with a focused role, curated tool list, and right-sized model. Backend, frontend, DevOps, database, security, and architecture. Claude delegates to the right one automatically.
+**50 specialist agents** — each with a focused role, curated tool list, and right-sized model. Backend, frontend, DevOps, database, security, and architecture. Claude delegates to the right one automatically.
 
-**RFC-driven design.** `/rfc-new` researches and drafts. `/rfc-consensus-review` runs independent critic agents. `/rfc-approve` locks the design. `/rfc-implement` builds it. Architecture decisions leave a paper trail.
+**RFC-driven design.** `/rfc-new` researches, drafts and has independent agents review an RFC. Merging the RFC's pull request accepts it. `/rfc-implement` plans the work with superpowers, builds it and opens a pull request. Each RFC's decision log records why the design is the way it is.
 
 **Best-practices capture.** `/best-practices-record` saves a session learning. `/best-practices-extract` surfaces everything non-obvious from a session. Vetted learnings are promoted into the plugin's `best-practices` skill, which every project reads.
 
-**Always-on rules.** A session-start hook adds five short workflow conventions to every session: evidence before assertions, the user makes the decisions, RFCs for design, Conventional Commits with merge-only integration, and the user starts long-running processes.
+**Always-on rules.** A session-start hook adds six short workflow conventions to every session: evidence before assertions, the user makes the decisions, RFCs for design, Conventional Commits with merge-only integration, the user starts long-running processes, and a docs review once a change is implemented.
 
 ## Workflow
 
@@ -41,11 +41,11 @@ Install once. Run `/bytewyrd:scaffold`. Everything else follows.
  ─────────────         ────────────────────────      ────────────────────
  /bytewyrd:scaffold    /rfc-new <idea>               /rfc-implement
  /bytewyrd:drift       /rfc-braindump <quick idea>
-                       /rfc-read-feedback            Spawns a
- Seeds, once:          /rfc-consensus-review         feature-engineer
-  · AGENTS.md          /rfc-approve                  with the RFC
-  · CLAUDE.md                                        as its spec.
-  · PR template
+                       /rfc-read-feedback            Plans the RFC with
+ Seeds, once:          /rfc-review                   superpowers, builds
+  · AGENTS.md                                        it, runs /docs-review
+  · CLAUDE.md          Merge the RFC's pull          and opens a pull
+  · PR template        request to accept it.         request.
   · CI workflow
 
  Between sessions                   Maintenance
@@ -58,7 +58,7 @@ Install once. Run `/bytewyrd:scaffold`. Everything else follows.
 
 **Consistency.** Every project that runs `/bytewyrd:scaffold` gets the same `AGENTS.md`, `CLAUDE.md`, PR template, and CI workflow, and every project reads the same RFC process and best practices from the plugin's skills. `/bytewyrd:drift` reports when a seeded file falls behind the plugin's templates. No copy-paste, no configuration drift.
 
-**Design before build.** RFCs are authored by `rfc-architect` (Opus), reviewed by independent critic agents, and approved by a human before any implementation starts. Architectural decisions are explicit, documented, and auditable.
+**Design before build.** RFCs are written by `rfc-architect` (Opus), reviewed by independent agents, and accepted by a person, who merges the RFC's pull request, before any implementation starts. Architectural decisions are explicit, documented, and auditable.
 
 **Learning compounds.** Best practices captured in one project flow to future ones through the plugin's `best-practices` skill. The workflow gets smarter over time without manual curation.
 
@@ -84,7 +84,7 @@ claude plugin install superpowers@claude-plugins-official
 claude plugin install bytewyrd@bytewyrd --scope project
 ```
 
-The plugin's commands and hooks need Python 3.11 or newer, on your `PATH` or in `BYTEWYRD_PYTHON`. They no longer need bash. See [docs/guide/installation.md](docs/guide/installation.md) for the requirements and for upgrading from 0.2.x, and its [team-wide enforcement](docs/guide/installation.md#team-wide-enforcement-optional) section for setting up a repository for a team.
+The plugin's commands need Python 3.11 or newer, on your `PATH` or in `BYTEWYRD_PYTHON`. They no longer need bash. See [docs/guide/installation.md](docs/guide/installation.md) for the requirements, for upgrading from 0.2.x and for upgrading to design-only RFCs, and its [team-wide enforcement](docs/guide/installation.md#team-wide-enforcement-optional) section for setting up a repository for a team.
 
 Then in any Claude Code session:
 
@@ -103,31 +103,32 @@ Then in any Claude Code session:
 | `/drift` | Read-only check of the seeded files against the plugin's current templates, plus leftover 0.2.x artifacts, with one-line fixes |
 | `/rfc-new` | Research, draft, and multi-agent-review a new RFC |
 | `/rfc-braindump` | Capture a quick RFC candidate without full authoring |
-| `/rfc-approve` | Mark an RFC Approved and commit |
-| `/rfc-implement` | Implement an Approved RFC via a `feature-engineer` agent |
+| `/rfc-implement` | Plan an accepted RFC with superpowers, carry out the plan, and open a pull request |
 | `/rfc-read-feedback` | Incorporate inline `FEEDBACK:` comments from reviewers |
-| `/rfc-consensus-review` | Run independent critic agents, surface gaps |
-| `/rfc-summary` | List active RFCs (Draft and Approved) at a glance |
-| `/rfc-drop` | Drop an RFC and record the reason |
+| `/rfc-review` | Review an RFC again with a cold reader, a fact and design checker, and the reviewers it calls for |
+| `/rfc-summary` | List accepted RFCs not yet implemented, RFCs that need a decision, and drafts in open pull requests |
+| `/rfc-drop` | Drop an accepted RFC and record the reason, in a pull request |
 | `/rfc-process` | The RFC process itself, read by Claude from the plugin; a `docs/rfcs/` directory opts a repository in |
 | `/best-practices` | Curated practices per stack, read by Claude from the plugin when it designs, writes, or reviews code |
 | `/best-practices-record` | Capture a session learning |
 | `/best-practices-extract` | Extract all non-obvious learnings from a session |
-| `/docs-review` | Audit `docs/guide/**` and `README.md` for drift |
+| `/docs-review` | Audit `docs/guide/**` and `README.md` for drift and fix it; Claude runs it with `--auto` once a change is implemented |
 | `/refactor` | Deliberate phased refactor (Opus, with approval gate) |
 | `/git-branch-cleanup` | Prune stale branches and associated worktrees |
 
 ## Agents
 
-48 specialist agents across every engineering domain. Claude picks the right one automatically based on the task; you can also request one by name.
+50 specialist agents across every engineering domain. Claude picks the right one automatically based on the task; you can also request one by name.
 
 <details>
 <summary>Full agent list</summary>
 
 | Agent | Role |
 |-------|------|
-| `rfc-architect` | RFC authoring, research, design review |
-| `feature-engineer` | RFC-driven feature implementation, TDD |
+| `rfc-architect` | RFC drafting, research, and later changes |
+| `rfc-cold-reader` | Reads only an RFC's text and reports what it couldn't follow |
+| `rfc-checker` | Checks an RFC's facts and design |
+| `feature-engineer` | Feature implementation outside RFCs, TDD |
 | `code-reviewer` | Security, correctness, conventions |
 | `refactoring-specialist` | Safe phased refactoring with characterization tests |
 | `debugger` | Root cause analysis, systematic diagnosis |

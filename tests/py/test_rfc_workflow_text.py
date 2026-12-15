@@ -227,3 +227,13 @@ def test_upgrade_note_exists() -> None:
     text = INSTALLATION.read_text()
     assert "### Upgrading to design-only RFCs" in text.split("\n")
     assert "superpowers@claude-plugins-official" in text
+
+
+def test_guide_names_no_removed_command() -> None:
+    found = []
+    for path in sorted(GUIDE.rglob("*.md")) + [REPO / "README.md"]:
+        for number, line in enumerate(path.read_text().split("\n"), 1):
+            for name in ("/rfc-approve", "/rfc-consensus-review", "compact-reminder"):
+                if name in line:
+                    found.append("%s:%d: %s" % (path.relative_to(REPO), number, name))
+    assert found == []
