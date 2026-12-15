@@ -4,10 +4,17 @@ skills and agents that link to it (RFC 2026-11-18-design-only-rfcs)."""
 import re
 from pathlib import Path
 
+import pytest
+import yaml
+
 from bytewyrd import frontmatter
 
 REPO = Path(__file__).resolve().parents[2]
 RFC_PROCESS = REPO / "skills" / "rfc-process" / "references" / "rfc-process.md"
+AGENTS = REPO / "agents"
+
+# Commands and files that the design-only RFCs removed.
+REMOVED_NAMES = ("rfc-consensus-review", "rfc-approve", "/rfc-reviews", "last-feature-engineer-stop")
 
 RFC_PROCESS_HEADINGS = (
     "## What an RFC is",
@@ -68,3 +75,48 @@ def test_rfc_template_frontmatter_parses() -> None:
     parsed = frontmatter.parse_rfc("rfc-process.md", data)
     assert parsed.fields["status"] == "Accepted"
     assert parsed.implemented_by == []
+
+
+def _agent_frontmatter(name: str) -> dict[str, object]:
+    text = (AGENTS / ("%s.md" % name)).read_text()
+    data = yaml.safe_load(text.split("---\n")[1])
+    assert isinstance(data, dict)
+    return data
+
+
+def _mentions_of_removed_names(top: str) -> list[str]:
+    """The lines under TOP that name a removed command or file, as
+    "path:line: text". An agent's audit footer, a line that starts with
+    "<!-- 20", records past audits and is left out."""
+    found = []
+    for path in sorted((REPO / top).rglob("*")):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(REPO)
+        for number, line in enumerate(path.read_text(errors="replace").split("\n"), 1):
+            if top == "agents" and line.startswith("<!-- 20"):
+                continue
+            if any(name in line for name in REMOVED_NAMES):
+                found.append("%s:%d: %s" % (rel, number, line.strip()[:120]))
+    return found
+
+
+@pytest.mark.xfail(strict=True, reason="skills still name removed commands until Task 14")
+def test_no_agent_or_skill_names_removed_commands() -> None:
+    found = []
+    for top in ("agents", "skills", "hooks", "templates"):
+        found += _mentions_of_removed_names(top)
+    assert found == []
+
+
+def test_cold_reader_has_no_tools() -> None:
+    data = _agent_frontmatter("rfc-cold-reader")
+    assert data["tools"] == []
+    assert data["model"] == "opus"
+
+
+def test_checker_cannot_edit() -> None:
+    data = _agent_frontmatter("rfc-checker")
+    disallowed = {t.strip() for t in str(data["disallowedTools"]).split(",")}
+    assert {"Write", "Edit", "NotebookEdit"} <= disallowed
+    assert data["model"] == "opus"
