@@ -1,4 +1,4 @@
-<!-- bytewyrd:scaffold v1 tpl=CLAUDE.md:96fff00d5f06 plugin=bbef72e2bec6 -->
+<!-- bytewyrd:scaffold v1 tpl=CLAUDE.md:45f9e083c0f6 plugin=19f775f9f80a -->
 @AGENTS.md
 
 ## Claude Code
