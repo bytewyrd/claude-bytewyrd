@@ -19,6 +19,7 @@ import sys
 # Keep these lists in step with the case statement in scripts/bw.
 CLASS_A = ("scaffold", "drift", "state-touch", "compact-reminder")
 CLASS_B = (
+    "rfc-add-implemented-by",
     "rfc-braindump-append",
     "rfc-braindump-list",
     "rfc-braindump-remove",

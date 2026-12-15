@@ -38,6 +38,7 @@ CLASS_A = [
     ("state-touch", "precompact-extraction-done", "extra"),
 ]
 CLASS_B = (
+    "rfc-add-implemented-by",
     "rfc-braindump-append",
     "rfc-braindump-list",
     "rfc-braindump-remove",

@@ -22,6 +22,7 @@ import yaml
 
 from bytewyrd import jsonout
 from bytewyrd.commands import (
+    rfc_add_implemented_by,
     rfc_braindump_append,
     rfc_braindump_list,
     rfc_braindump_remove,
@@ -586,9 +587,9 @@ def test_set_status_rewrites_lines_as_the_bash_script_s_awk_did(call):
 @pytest.mark.parametrize(
     "lines, status, want",
     [
-        ('status: Dropped\ndrop_reason: "old"\n', "Draft", 'status: "Draft"\ndrop_reason: ~\n'),
+        ('status: Dropped\ndrop_reason: "old"\n', "Accepted", 'status: "Accepted"\ndrop_reason: ~\n'),
         ('status: Dropped\ndrop_reason: "old"\n', "Dropped", 'status: "Dropped"\ndrop_reason: "new"\n'),
-        ("status: Draft\ndrop_reason:\n", "Done", 'status: "Done"\ndrop_reason: ~\n'),
+        ("status: Draft\ndrop_reason:\n", "Implemented", 'status: "Implemented"\ndrop_reason: ~\n'),
     ],
 )
 def test_set_status_rewrites_drop_reason_lines(call, lines, status, want):
@@ -605,7 +606,7 @@ def test_set_status_reads_the_old_status_with_load_frontmatter(call, line, old):
     # The bash script's awk dropped only the double quotes: "Draft # still a
     # draft" and "'Approved'".
     Path(RFC).write_text("---\n%s\n---\n" % line)
-    code, out, _ = call(rfc_set_status, RFC, "Done")
+    code, out, _ = call(rfc_set_status, RFC, "Implemented")
     assert (code, json.loads(out)["old_status"]) == (0, old)
 
 
@@ -622,26 +623,29 @@ def test_set_status_reads_the_old_status_with_load_frontmatter(call, line, old):
 def test_set_status_without_a_status_or_a_line_to_rewrite_leaves_the_file_alone(call, text):
     Path(RFC).write_text(text)
     message = "rfc-set-status: docs/rfcs/x.md has no 'status:' line in its frontmatter"
-    assert call(rfc_set_status, RFC, "Approved") == (2, error(message), b"")
+    assert call(rfc_set_status, RFC, "Accepted") == (2, error(message), b"")
     assert Path(RFC).read_text() == text
 
 
 def test_set_status_prints_load_frontmatter_s_error(call):
     Path(RFC).write_text("# Title\n---\nstatus: Draft\n---\n")
     message = "rfc-set-status: docs/rfcs/x.md does not begin with a YAML frontmatter delimiter"
-    assert call(rfc_set_status, RFC, "Approved") == (2, error(message), b"")
+    assert call(rfc_set_status, RFC, "Accepted") == (2, error(message), b"")
 
 
 @pytest.mark.parametrize(
     "argv, message",
     [
-        ([], "usage: bw rfc-set-status <path-to-rfc.md> <Draft|Approved|Done|Dropped> [<drop-reason>]"),
-        ([RFC], "usage: bw rfc-set-status <path-to-rfc.md> <Draft|Approved|Done|Dropped> [<drop-reason>]"),
-        (["", "Done"], "usage: bw rfc-set-status <path-to-rfc.md> <Draft|Approved|Done|Dropped> [<drop-reason>]"),
-        (["missing.md", "done"], "rfc-set-status: invalid status 'done' (allowed: Draft, Approved, Done, Dropped)"),
+        ([], "usage: bw rfc-set-status <path-to-rfc.md> <Accepted|Implemented|Dropped> [<drop-reason>]"),
+        ([RFC], "usage: bw rfc-set-status <path-to-rfc.md> <Accepted|Implemented|Dropped> [<drop-reason>]"),
+        (
+            ["", "Implemented"],
+            "usage: bw rfc-set-status <path-to-rfc.md> <Accepted|Implemented|Dropped> [<drop-reason>]",
+        ),
+        (["missing.md", "done"], "rfc-set-status: invalid status 'done' (allowed: Accepted, Implemented, Dropped)"),
         (["missing.md", "Dropped"], "rfc-set-status: drop_reason is required when status=Dropped"),
         (["missing.md", "Dropped", ""], "rfc-set-status: drop_reason is required when status=Dropped"),
-        (["missing.md", "Done", "why"], "rfc-set-status: drop_reason is only allowed when status=Dropped"),
+        (["missing.md", "Implemented", "why"], "rfc-set-status: drop_reason is only allowed when status=Dropped"),
         (["missing.md", "Dropped", "a\nb"], "rfc-set-status: file not found: missing.md"),
         (
             ["docs/rfcs/none.md", "Dropped", "a\nb"],
@@ -657,10 +661,10 @@ def test_set_status_checks_in_the_bash_script_s_order(call, argv, message):
     assert Path(RFC).read_text() == "---\nstatus: Draft\n---\n"
 
 
-def test_set_status_approves_a_draft_in_place(call):
+def test_set_status_accepts_a_draft_in_place(call):
     Path(RFC).write_text('---\nrfc: "x"\nstatus: "Draft"\ndrop_reason: ~\n---\n\n## Summary\n')
-    assert call(rfc_set_status, RFC, "Approved") == (0, status_set("Draft", "Approved"), b"")
-    assert Path(RFC).read_text() == '---\nrfc: "x"\nstatus: "Approved"\ndrop_reason: ~\n---\n\n## Summary\n'
+    assert call(rfc_set_status, RFC, "Accepted") == (0, status_set("Draft", "Accepted"), b"")
+    assert Path(RFC).read_text() == '---\nrfc: "x"\nstatus: "Accepted"\ndrop_reason: ~\n---\n\n## Summary\n'
 
 
 @pytest.mark.parametrize(
@@ -695,7 +699,7 @@ def test_set_status_writes_a_reason_s_bytes_as_given():
 
 
 def test_set_status_names_a_file_that_isn_t_utf_8_with_u_fffd():
-    proc = bw_run("rfc-set-status", b"caf\xe9.md", "Approved")
+    proc = bw_run("rfc-set-status", b"caf\xe9.md", "Accepted")
     assert (proc.returncode, json.loads(proc.stdout), proc.stderr) == (
         2,
         {"error": "rfc-set-status: file not found: caf\ufffd.md"},
@@ -709,8 +713,71 @@ def test_set_status_reports_a_failed_write_as_a_json_error(call):
     Path(RFC).write_text("---\nstatus: Draft\n---\n")
     Path(RFC).chmod(0o444)
     message = "rfc-set-status: Permission denied: docs/rfcs/x.md"
-    assert call(rfc_set_status, RFC, "Approved") == (2, error(message), b"")
+    assert call(rfc_set_status, RFC, "Accepted") == (2, error(message), b"")
     assert Path(RFC).read_text() == "---\nstatus: Draft\n---\n"
+
+
+@pytest.mark.parametrize("stored", ["Implemented", "Done"])
+def test_set_status_refuses_to_drop_an_implemented_rfc(call, stored):
+    text = '---\nrfc: "x"\nstatus: "%s"\ndrop_reason: ~\n---\n' % stored
+    Path(RFC).write_text(text)
+    message = "rfc-set-status: docs/rfcs/x.md is implemented; an implemented RFC stays Implemented"
+    assert call(rfc_set_status, RFC, "Dropped", "why") == (2, error(message), b"")
+    assert Path(RFC).read_text() == text
+
+
+@pytest.mark.parametrize("new", ["Draft", "Approved", "Done"])
+def test_set_status_refuses_the_old_values(call, new):
+    Path(RFC).write_text("---\nstatus: Draft\n---\n")
+    message = "rfc-set-status: invalid status '%s' (allowed: Accepted, Implemented, Dropped)" % new
+    assert call(rfc_set_status, RFC, new) == (2, error(message), b"")
+    assert Path(RFC).read_text() == "---\nstatus: Draft\n---\n"
+
+
+# --- rfc-add-implemented-by --------------------------------------------------
+
+
+def implemented_by(urls):
+    return (
+        '{\n  "file": "docs/rfcs/x.md",\n  "implemented_by": %s\n}\n' % json.dumps(urls, indent=2).replace("\n", "\n  ")
+    ).encode()
+
+
+def test_add_implemented_by_inserts_then_appends_then_is_idempotent(call):
+    head = '---\nrfc: "x"\nstatus: "Accepted"\ndrop_reason: ~\n'
+    Path(RFC).write_text(head + "---\nbody\n")
+    assert call(rfc_add_implemented_by, RFC, "u1") == (0, implemented_by(["u1"]), b"")
+    assert Path(RFC).read_text() == head + 'implemented_by: ["u1"]\n---\nbody\n'
+    assert call(rfc_add_implemented_by, RFC, "u2") == (0, implemented_by(["u1", "u2"]), b"")
+    assert Path(RFC).read_text() == head + 'implemented_by: ["u1", "u2"]\n---\nbody\n'
+    before = Path(RFC).read_bytes()
+    assert call(rfc_add_implemented_by, RFC, "u1") == (0, implemented_by(["u1", "u2"]), b"")
+    assert Path(RFC).read_bytes() == before
+
+
+def test_add_implemented_by_refuses_a_block_list(call):
+    text = '---\nrfc: "x"\nstatus: "Accepted"\nimplemented_by:\n  - u1\n---\n'
+    Path(RFC).write_text(text)
+    message = "rfc-add-implemented-by: docs/rfcs/x.md: implemented_by must be a one-line list"
+    assert call(rfc_add_implemented_by, RFC, "u2") == (2, error(message), b"")
+    assert Path(RFC).read_text() == text
+
+
+USAGE_ADD = "usage: bw rfc-add-implemented-by <path-to-rfc.md> <pull-request-url>"
+
+
+@pytest.mark.parametrize(
+    "argv, message",
+    [
+        ([], USAGE_ADD),
+        ([RFC], USAGE_ADD),
+        (["x.md", ""], USAGE_ADD),
+        (["missing.md", "a\nb"], "rfc-add-implemented-by: the pull request URL must not contain newlines"),
+        (["missing.md", "u"], "rfc-add-implemented-by: file not found: missing.md"),
+    ],
+)
+def test_add_implemented_by_errors(call, argv, message):
+    assert call(rfc_add_implemented_by, *argv) == (2, error(message), b"")
 
 
 # --- rfc-summary -------------------------------------------------------------
