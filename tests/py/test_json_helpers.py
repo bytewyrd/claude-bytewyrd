@@ -791,17 +791,17 @@ def test_summary_prints_rows_and_warnings_as_jq_did(call):
     write_rfc("b.md", "rfc: b\ntitle: B\nauthor: A\nstatus: Done\ncreated: 2026-02-01\n")
     write_rfc("a.md", 'rfc: a\ntitle: "T"\nauthor: A\nstatus: Draft\ncreated: 2026-01-01\n')
     write_rfc("c.md", "rfc: c\nstatus: Pending\n")
-    row = '    {\n      "status": "%s",\n      "created": "%s",\n      "rfc": "%s",\n      "title": "%s",\n      "author": "A"\n    }'
-    want = '{\n  "rfcs": [\n%s,\n%s\n  ],\n  "warnings": [\n    "%s"\n  ]\n}\n' % (
-        row % ("Draft", "2026-01-01", "a", "T"),
-        row % ("Done", "2026-02-01", "b", "B"),
+    row = '    {\n      "status": "%s",\n      "stored_status": "%s",\n      "created": "%s",\n      "rfc": "%s",\n      "title": "%s",\n      "author": "A",\n      "implemented_by": []\n    }'
+    want = '{\n  "ref": null,\n  "rfcs": [\n%s,\n%s\n  ],\n  "warnings": [\n    "%s"\n  ]\n}\n' % (
+        row % ("Draft", "Draft", "2026-01-01", "a", "T"),
+        row % ("Implemented", "Done", "2026-02-01", "b", "B"),
         'Warning: docs/rfcs/c.md — unrecognized status \\"Pending\\"; skipping.',
     )
     assert call(rfc_summary) == (0, want.encode(), b"")
 
 
 def test_summary_of_no_rfcs_is_empty(call):
-    assert call(rfc_summary) == (0, b'{\n  "rfcs": [],\n  "warnings": []\n}\n', b"")
+    assert call(rfc_summary) == (0, b'{\n  "ref": null,\n  "rfcs": [],\n  "warnings": []\n}\n', b"")
 
 
 def test_summary_sorts_by_created_then_rfc_and_keeps_file_order_for_ties(call):
@@ -822,7 +822,17 @@ def test_summary_takes_each_field_as_jq_r_gave_it(call):
         "a.md", 'rfc: "a\\n\\n"\nstatus: "Done\\n"\ntitle: |\n  Block\ncreated: "2026\\x00-01"\nauthor: "x\\ny"\n'
     )
     rows = json.loads(call(rfc_summary)[1])["rfcs"]
-    assert rows == [{"status": "Done", "created": "2026-01", "rfc": "a", "title": "Block", "author": "x\ny"}]
+    assert rows == [
+        {
+            "status": "Implemented",
+            "stored_status": "Done",
+            "created": "2026-01",
+            "rfc": "a",
+            "title": "Block",
+            "author": "x\ny",
+            "implemented_by": [],
+        }
+    ]
 
 
 def test_summary_leaves_out_with_a_warning(call):
@@ -837,6 +847,7 @@ def test_summary_leaves_out_with_a_warning(call):
     code, out, err = call(rfc_summary)
     assert (code, err) == (0, b"")
     assert json.loads(out) == {
+        "ref": None,
         "rfcs": [],
         "warnings": [
             "Warning: docs/rfcs/a.md — frontmatter incomplete; skipping.",
@@ -857,8 +868,73 @@ def test_summary_names_a_file_that_isn_t_utf_8_with_u_fffd():
     except OSError:
         pytest.skip("this filesystem refuses a name that isn't UTF-8")
     proc = bw_run("rfc-summary")
-    want = {"rfcs": [], "warnings": ["Warning: docs/rfcs/caf\ufffd.md — frontmatter unparseable; skipping."]}
+    want = {
+        "ref": None,
+        "rfcs": [],
+        "warnings": ["Warning: docs/rfcs/caf\ufffd.md — frontmatter unparseable; skipping."],
+    }
     assert (proc.returncode, json.loads(proc.stdout), proc.stderr) == (0, want, b"")
+
+
+def test_summary_maps_old_statuses_and_keeps_the_stored_one(call):
+    for name, status in (("a.md", "Approved"), ("b.md", "Done"), ("c.md", "Draft"), ("d.md", "Pending")):
+        write_rfc(name, "rfc: %s\nstatus: %s\ncreated: 2026-01-01\n" % (name[0], status))
+    code, out, err = call(rfc_summary)
+    data = json.loads(out)
+    assert (code, err) == (0, b"")
+    assert [(r["status"], r["stored_status"]) for r in data["rfcs"]] == [
+        ("Accepted", "Approved"),
+        ("Implemented", "Done"),
+        ("Draft", "Draft"),
+    ]
+    assert data["warnings"] == ['Warning: docs/rfcs/d.md \u2014 unrecognized status "Pending"; skipping.']
+
+
+def test_summary_skips_plans(call):
+    write_rfc("a.md", "rfc: a\nstatus: Accepted\n")
+    write_rfc("a.plan.md", "rfc: a-plan\nstatus: Accepted\n")
+    data = json.loads(call(rfc_summary)[1])
+    assert [r["rfc"] for r in data["rfcs"]] == ["a"]
+    assert data["warnings"] == []
+
+
+def test_summary_reports_implemented_by(call):
+    write_rfc("a.md", 'rfc: a\nstatus: Accepted\nimplemented_by: ["u1"]\n')
+    assert json.loads(call(rfc_summary)[1])["rfcs"][0]["implemented_by"] == ["u1"]
+
+
+def test_summary_reads_a_ref(call, hermetic_git):
+    run_git("init", "-q")
+    write_rfc("a.md", "rfc: a\nstatus: Accepted\ncreated: 2026-01-01\n")
+    run_git("add", "docs/rfcs/a.md")
+    run_git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x")
+    write_rfc("a.md", "rfc: a\nstatus: Dropped\ncreated: 2026-01-01\n")
+    write_rfc("b.md", "rfc: b\nstatus: Accepted\ncreated: 2026-01-02\n")
+    code, out, err = call(rfc_summary, "--ref", "HEAD")
+    data = json.loads(out)
+    assert (code, err) == (0, b"")
+    assert data["ref"] == "HEAD"
+    assert [(r["rfc"], r["status"]) for r in data["rfcs"]] == [("a", "Accepted")]
+    assert list(data)[0] == "ref"
+
+
+def test_summary_of_a_ref_without_docs_rfcs_is_empty(call, hermetic_git):
+    run_git("init", "-q")
+    Path("x.txt").write_text("x")
+    run_git("add", "x.txt")
+    run_git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x")
+    assert call(rfc_summary, "--ref", "HEAD") == (
+        0,
+        b'{\n  "ref": "HEAD",\n  "rfcs": [],\n  "warnings": []\n}\n',
+        b"",
+    )
+
+
+def test_summary_errors(call, repo):
+    usage = error("usage: bw rfc-summary [--ref <ref>]")
+    assert call(rfc_summary, "--ref") == (2, usage, b"")
+    assert call(rfc_summary, "x") == (2, usage, b"")
+    assert call(rfc_summary, "--ref", "nope") == (2, error("rfc-summary: cannot read nope: not a commit"), b"")
 
 
 def test_summary_without_docs_rfcs_is_an_error_naming_the_directory(call):
