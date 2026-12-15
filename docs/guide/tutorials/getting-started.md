@@ -150,7 +150,7 @@ From there the agents work on their own until a pull request is open. They stop 
 If the work shows that the design has to change, the RFC is changed in a pull request of its own, an amendment, which you accept by merging it. To retire an accepted RFC that won't be built, run:
 
 ```
-/rfc-drop <reason>
+/rfc-drop <rfc> <reason>
 ```
 
 ## What to do next
