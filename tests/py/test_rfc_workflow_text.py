@@ -217,3 +217,13 @@ def test_no_rfc_has_an_old_status() -> None:
         if status not in ("Accepted", "Implemented", "Dropped"):
             old.append("%s: %s" % (path.name, status))
     assert old == []
+
+
+GUIDE = REPO / "docs" / "guide"
+INSTALLATION = GUIDE / "installation.md"
+
+
+def test_upgrade_note_exists() -> None:
+    text = INSTALLATION.read_text()
+    assert "### Upgrading to design-only RFCs" in text.split("\n")
+    assert "superpowers@claude-plugins-official" in text
