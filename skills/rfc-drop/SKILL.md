@@ -1,6 +1,6 @@
 ---
 name: rfc-drop
-description: Use to drop an accepted RFC that will not be implemented, or that another RFC has replaced. Sets the status to Dropped, records the reason, and opens a pull request. Refuses an RFC that is implemented. Triggered by "/rfc-drop [RFC number or filename] [reason]".
+description: Use to drop an Accepted RFC (or the older Approved), or a stored Draft, that will not be implemented, or that another RFC has replaced. Sets the status to Dropped, records the reason, and opens a pull request. Refuses an RFC that is implemented. Triggered by "/rfc-drop [RFC identifier or filename] [reason]".
 disable-model-invocation: true
 ---
 
@@ -32,7 +32,7 @@ Otherwise update the copy of the default branch:
 git fetch origin "$DEFAULT"
 ```
 
-If the fetch fails, say that the checks below use the copy of `origin/$DEFAULT` fetched last, and continue.
+Step 2 reads the RFC's status from this checkout. If the branch is behind `origin/$DEFAULT`, merge `origin/$DEFAULT` into it first, so the status read is the one on the default branch. If the fetch fails, say that the status read may be out of date, and continue.
 
 ### 1. Identify the RFC and reason
 
@@ -60,7 +60,7 @@ drop_reason="$(printf '%s' "$fm" | jq -r .drop_reason)"
 
 If this fails, show the error and stop: either the `.error` field of the printed JSON, or the message the script wrote to stderr (for example, that Python 3.11 or newer is required).
 
-If `$status` is `Implemented` or `Done` (the older name), say "An implemented RFC stays Implemented, even if a later RFC replaces its design. It cannot be dropped." and stop. If it is `Dropped`, say "Already dropped: $drop_reason." and stop. Only an RFC whose status is `Accepted`, or the older `Approved`, or the older `Draft`, can be dropped; one that is only partly implemented can be, and its `implemented_by` field keeps showing what was built. The `rfc-set-status` command refuses an implemented RFC too.
+If `$status` is `Implemented` or `Done` (the older name), say "An implemented RFC stays Implemented, even if a later RFC replaces its design. It cannot be dropped." and stop. If it is `Dropped`, say "Already dropped: $drop_reason." and stop. Only an `Accepted` RFC (or the older `Approved`), or a stored `Draft`, can be dropped; one that is only partly implemented can be, and its `implemented_by` field keeps showing what was built. The `rfc-set-status` command refuses an implemented RFC too.
 
 ### 3. Confirm
 

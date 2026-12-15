@@ -71,7 +71,13 @@ If they start with `--auto`, the run is automatic; the rest of the arguments, if
 
 Apart from the default branch's name in Step 1, never ask the user a question in an automatic run.
 
-**In a user-started run:** if the scope is empty, ask the user one targeted question: "What scope should this documentation review cover? Options: (a) an RFC by identifier (e.g., `2026-05-10-foo`); (b) a path or area (`docs/guide/tutorials/`, `the auth module`); (c) `branch` for the files this branch changed; (d) `all` to audit the full `docs/guide/**` against the current codebase." Do not spawn the subagent without a scope.
+**In a user-started run:** if the scope is empty, ask the user one targeted question: "What scope should this documentation review cover? Options: (a) an RFC by identifier (e.g., `2026-05-10-foo`); (b) a path or area (`docs/guide/tutorials/`, `the auth module`); (c) `branch` for the files this branch changed; (d) `all` to audit the full `docs/guide/**` against the current codebase." Do not spawn the subagent without a scope. If the scope is `branch`, update the copy of the default branch first, as the automatic run does, since the subagent lists the branch's changes against it:
+
+```bash
+git fetch origin "$DEFAULT"
+```
+
+If the fetch fails, say that the scope comes from the copy of `origin/$DEFAULT` fetched last, and continue.
 
 The scope must also carry any non-obvious context the review needs (e.g., "this feature deprecated the `--legacy-flag`, so any doc still referencing it is correctly drifting — flag for removal, not update"). The subagent does not see the parent's history; if the parent expects the subagent to know something they discussed earlier, they must include it in the scope.
 

@@ -32,7 +32,10 @@ These five rules go, word for word, into the plan's Global Constraints (step 4) 
 
 ### 1. Check the branch
 
+The commands below run from the repository's top level, because `rfc-resolve` and the plan's path are relative to it:
+
 ```bash
+cd "$(git rev-parse --show-toplevel)"
 DEFAULT="$(git symbolic-ref --short refs/remotes/origin/HEAD)"
 DEFAULT="${DEFAULT#origin/}"
 BRANCH="$(git branch --show-current)"
@@ -78,7 +81,12 @@ printf '%s' "$pre" | jq -r '.problems[]?'
 
 The command checks that the RFC is accepted on `origin/$DEFAULT`, that the branch holds the same text of it, that no open question remains and that no `FEEDBACK:` comment is left. It exits 0 when every check passes and 1 when any fails. On exit 1, show every line of `.problems` to the user and stop. On exit 2, show the `.error` field of `$pre`, or, when `$pre` is empty, the message the launcher wrote to stderr (for example, that Python 3.11 or newer is required), and stop.
 
-Keep these fields for later steps: `.rfc`, the RFC's identifier; `.format`, `new` or `old`; `.security_section`; `.acceptance_criteria`; `.plans`, the RFC's existing plans; and `.next_plan`, the path for the new plan. For example, `NEXT_PLAN="$(printf '%s' "$pre" | jq -r .next_plan)"`.
+Keep these fields for later steps: `.rfc`, the RFC's identifier; `.format`, `new` or `old`; `.security_section`; `.acceptance_criteria`; `.plans`, the RFC's existing plans; and `.next_plan`, the path for the new plan. The identifier and the plan's path are used in commands:
+
+```bash
+RFC_ID="$(printf '%s' "$pre" | jq -r .rfc)"
+NEXT_PLAN="$(printf '%s' "$pre" | jq -r .next_plan)"
+```
 
 If `.format` is `old`, the RFC was written before the current format (see [Older RFCs](../rfc-process/references/rfc-process.md#older-rfcs)). Show the user its section on risks and open questions, whatever its heading, and ask with AskUserQuestion whether anything in it must be settled before implementation. If something must, stop: it is settled in an amendment, a pull request of its own.
 
@@ -109,7 +117,7 @@ Commit the plan:
 
 ```bash
 git add "$NEXT_PLAN"
-git commit -m "docs(rfcs): plan for <rfc-id>"
+git commit -m "docs(rfcs): plan for $RFC_ID"
 ```
 
 Then invoke the skill the developer chose, `superpowers:subagent-driven-development` or `superpowers:executing-plans`, with the plan's path. Repeat the five run rules in the request, word for word: superpowers gives priority to direct requests and project instructions, not to plans.
@@ -129,7 +137,12 @@ Any other stop under the run rules is reported to the developer, who decides how
 
 After the final whole-branch code review and its fixes, the run reports the rulings it made. Do these steps in order.
 
-**Record the decisions.** Append a `## Decisions made during implementation` section to the plan file, holding the run's "Rulings I made", and commit it with the message `docs(rfcs): decisions made implementing <rfc-id>`.
+**Record the decisions.** Append a `## Decisions made during implementation` section to the plan file, holding the run's "Rulings I made", and commit it:
+
+```bash
+git add "$NEXT_PLAN"
+git commit -m "docs(rfcs): decisions made implementing $RFC_ID"
+```
 
 **Check the Security section.** If `.security_section` was `true`, spawn `bytewyrd:security-engineer` with `model: "opus"`. Give it `$RFC_PATH` and ask it to compare the output of `git diff "origin/$DEFAULT"...HEAD` with the RFC's Security section (in an older RFC, its Security Considerations section), quote the RFC and the code for every finding, and report only. Check each finding against its evidence. Spawn one agent to fix all the confirmed problems, with signed commits and the project's tests passing, and tell the developer which findings were discarded and why.
 
@@ -161,7 +174,7 @@ Each prints JSON and exits 0; on exit 2, show the `.error` field and stop. Then 
 
 ```bash
 git add "$RFC_PATH"
-git commit -m "rfc(<rfc-id>): record $PR_URL"
+git commit -m "rfc($RFC_ID): record $PR_URL"
 git push origin "HEAD:refs/heads/$BRANCH"
 ```
 

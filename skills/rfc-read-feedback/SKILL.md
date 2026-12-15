@@ -1,7 +1,7 @@
 ---
 name: rfc-read-feedback
 description: >-
-  Use to address inline FEEDBACK: comments that humans have added to an RFC file. Spawns rfc-architect to address each comment, remove the markers, log each change in the decision log and check the result against the rfc-process rules. Triggered by "/rfc-read-feedback [RFC number or filename]".
+  Use to address inline FEEDBACK: comments that humans have added to an RFC file. Spawns rfc-architect to address each comment, remove the markers, log each change in the decision log and check the result against the rfc-process rules. Triggered by "/rfc-read-feedback [RFC identifier or filename]".
 compatibility: "Claude Code only: relies on Claude Code subagents, AskUserQuestion or ~/.claude paths. Helper scripts need git, jq and python3 >= 3.11."
 ---
 
@@ -35,7 +35,7 @@ Outside Claude Code, `${CLAUDE_PLUGIN_ROOT}` is not substituted; use the directo
 
 Show `$label` and ask "Use this RFC? (yes/no)" — accept blank as yes. If the script exited non-zero, extract `.error` from `$result` and show it.
 
-Read the matching RFC file. If it has no `## Decision log` heading, it is an older RFC, whose text is not rewritten (see [Older RFCs](../rfc-process/references/rfc-process.md#older-rfcs)): tell the user so and stop.
+Read the matching RFC file. If it has no `## Decision log` heading, it is an older RFC, whose text is not rewritten (see [Older RFCs](../rfc-process/references/rfc-process.md#older-rfcs)). Tell the user so, and that a `FEEDBACK:` marker in an older RFC is removed by hand in an amendment, a pull request of its own, with its question answered there or, when it is about the implementation, in the plan. Then stop.
 
 ### 2. Find all FEEDBACK: markers
 
