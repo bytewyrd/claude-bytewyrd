@@ -2399,3 +2399,39 @@ def test_drift_quotes_diff_lines_with_control_characters(tmp_path, monkeypatch, 
     assert '  -"latin \\351"' in lines
     assert "  -fine é" in lines
     check_drift_lines(lines)
+
+
+def rfc_text(status):
+    return '---\nstatus: "%s"\n---\n# T\n' % status
+
+
+def test_drift_reports_old_rfc_statuses(tmp_path, monkeypatch, capsys):
+    repo = seeded(tmp_path / "r", monkeypatch, capsys)
+    for name, status in (
+        ("2026-01-01-a.md", "Approved"),
+        ("2026-01-02-b.md", "Done"),
+        ("2026-01-03-c.md", "Draft"),
+        ("2026-01-04-d.md", "Accepted"),
+        ("2026-01-05-e.md", "Implemented"),
+        ("2026-01-06-f.plan.md", "Done"),
+    ):
+        write(repo, "docs/rfcs/" + name, rfc_text(status))
+    code, lines = run_drift(repo, monkeypatch, capsys)
+    assert code == 0
+    assert lines[4:-1] == [
+        'warn  docs/rfcs/2026-01-01-a.md  legacy-rfc-status: status "Approved", which the tools read as Accepted',
+        '  fix: set status: "Accepted"',
+        'warn  docs/rfcs/2026-01-02-b.md  legacy-rfc-status: status "Done", which the tools read as Implemented',
+        '  fix: set status: "Implemented"',
+        'warn  docs/rfcs/2026-01-03-c.md  legacy-rfc-status: status "Draft": nobody accepted it',
+        '  fix: set status: "Accepted" if it was approved, or drop it with /bytewyrd:rfc-drop',
+    ]
+    assert lines[-1] == "result: 4 ok, 0 info, 3 warn, 0 drift (exit 0)"
+    assert run_drift(repo, monkeypatch, capsys, "--strict")[0] == 2
+
+
+def test_drift_ignores_an_unparseable_rfc(tmp_path, monkeypatch, capsys):
+    repo = seeded(tmp_path / "r", monkeypatch, capsys)
+    write(repo, "docs/rfcs/2026-01-01-a.md", "# no frontmatter\n")
+    code, lines = run_drift(repo, monkeypatch, capsys)
+    assert code == 0 and codes(lines) == []
