@@ -34,13 +34,7 @@ Default to `haiku` unless the task clearly requires more. Err on the side of che
 
 ### Plugin hooks
 
-`hooks/hooks.json` declares three hooks, which run in every project where the plugin is enabled:
-
-- **Always-on rules** (`SessionStart`, matcher `startup|clear|compact`): `cat` prints `hooks/always-on-rules.json`, whose `additionalContext` adds the five workflow conventions to the session. It needs no Python. CI caps that context at 2,000 characters, and the rules change only by reviewed PR.
-- **Compact reminder** (`SessionStart`, matcher `compact`): `scripts/bw compact-reminder` reminds Claude to ask the user to run `/docs-review` while `.bytewyrd/last-feature-engineer-stop` is under a day old.
-- **SubagentStop reminder** (matcher `(^|:)feature-engineer$`): when a `feature-engineer` subagent finishes, `scripts/bw state-touch last-feature-engineer-stop` writes the sentinel the compact reminder reads. The hook also runs an `echo` with the reminder text, but Claude Code doesn't add a SubagentStop hook's plain-text output to Claude's context, so the sentinel is what does the work. `/docs-review` removes it with `state-touch --rm`.
-
-The two `scripts/bw` commands need Python 3.11 or newer and end in `|| true`, so without it they print one stderr line and the hook still exits 0. Hooks run outside the sandbox, so `state-touch`, the only writer into `.bytewyrd/`, refuses symlinks. `tests/py/test_hooks.py` runs each hook's command string from `hooks.json`.
+`hooks/hooks.json` declares one hook, which runs in every project where the plugin is enabled: the **always-on rules** (`SessionStart`, matcher `startup|clear|compact`). `cat` prints `hooks/always-on-rules.json`, whose `additionalContext` adds the six workflow conventions to the session. It needs no Python and exits 0. CI caps that context at 2,000 characters, and the rules change only by reviewed PR. `tests/py/test_hooks.py` runs the hook's command string from `hooks.json`.
 
 When you add a skill or agent that depends on a specific external tool, add a probe to the skill body (the in-skill pattern used by `best-practices-extract`) and handle a missing tool there.
 
@@ -66,9 +60,8 @@ The skill enforces a six-phase protocol: pre-flight (resolve scope, discover tes
 
 ### Considering /docs-review
 
-Ask the user to run `/docs-review <scope-hint>` when:
+Once a change is implemented, before its pull request is ready to merge, run `/docs-review --auto` on the branch's changes (always-on rule 6); `/rfc-implement` does this itself before it opens its pull request. The user can still start `/docs-review <scope-hint>` themselves, for example when:
 
-- A `/rfc-implement` just landed user-visible changes (a new skill, an agent change, a new flag, a new workflow) — check whether `docs/guide/**` needs updates to match.
 - The docs-agent definition has improved — re-audit `docs/guide/**` with the updated checks.
 - A user reports a tutorial does not work, a how-to guide references a missing flag, or a reference page is out of date.
 - Before a release — sweep `docs/guide/**` to confirm no broken examples or stale references ship to users.
