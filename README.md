@@ -11,6 +11,7 @@ claude plugin install bytewyrd@bytewyrd
 claude plugin install github@claude-plugins-official
 claude plugin install context7@claude-plugins-official
 claude plugin install code-review@claude-plugins-official
+claude plugin install superpowers@claude-plugins-official
 /bytewyrd:scaffold
   </code>
 </div>
@@ -69,13 +70,14 @@ Install once. Run `/bytewyrd:scaffold`. Everything else follows.
 
 ```bash
 # Add the official marketplace first (the claude plugin commands never register it),
-# then bytewyrd's, then install the plugin and its three dependencies (user scope by default)
+# then bytewyrd's, then install the plugin and its four dependencies (user scope by default)
 claude plugin marketplace add anthropics/claude-plugins-official
 claude plugin marketplace add bytewyrd/claude-bytewyrd
 claude plugin install bytewyrd@bytewyrd
 claude plugin install github@claude-plugins-official
 claude plugin install context7@claude-plugins-official
 claude plugin install code-review@claude-plugins-official
+claude plugin install superpowers@claude-plugins-official
 
 # Or: project scope. This records the plugin in the repository's .claude/settings.json,
 # but each collaborator still runs the command once per clone
