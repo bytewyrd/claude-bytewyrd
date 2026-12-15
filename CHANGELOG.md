@@ -10,7 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-Everything merged after the 0.2.0 release notes were written: #94, #96, #110, #111, #112, #113 (the release-hygiene PR that introduced this section), #115, #116, #117, and #120.
+Everything merged after the 0.2.0 release notes were written: #94, #96, #110, #111, #112, #113 (the release-hygiene PR that introduced this section), #115, #116, #117, #120, and #122.
 
 ### Changed
 
