@@ -2,9 +2,9 @@
 rfc: "2026-05-15-unify-rfc-review-markers-rename-rfc-read-reviews"
 title: "Unify RFC review markers under REVIEW: and rename rfc-read-feedback to rfc-read-reviews"
 author: "Rodrigo Kochenburger"
-status: "Approved"
+status: "Dropped"
 created: "2026-05-15"
-drop_reason: ~
+drop_reason: "Superseded by RFC 2026-11-18-design-only-rfcs."
 ---
 
 ## Summary

@@ -206,3 +206,14 @@ def test_rfc_drop_refuses_implemented() -> None:
     text = (SKILLS / "rfc-drop" / "SKILL.md").read_text()
     assert re.search(r"Implemented.*(cannot|can't|refus)", text)
     assert "create_pull_request" in text
+
+
+def test_no_rfc_has_an_old_status() -> None:
+    old = []
+    for path in sorted((REPO / "docs" / "rfcs").glob("*.md")):
+        if path.name.endswith(".plan.md"):
+            continue
+        status = frontmatter.parse_rfc(path.name, path.read_bytes()).fields["status"]
+        if status not in ("Accepted", "Implemented", "Dropped"):
+            old.append("%s: %s" % (path.name, status))
+    assert old == []

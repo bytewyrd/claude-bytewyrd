@@ -2,9 +2,9 @@
 rfc: "2026-05-10-ci-qa-bytewyrd-github-app"
 title: "CI-Based QA via Bytewyrd GitHub App"
 author: "Rodrigo Kochenburger"
-status: "Draft"
+status: "Dropped"
 created: "2026-05-10"
-drop_reason: ~
+drop_reason: "Never approved; left as a Draft since May 2026 and not planned."
 ---
 
 ## Summary
