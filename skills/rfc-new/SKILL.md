@@ -123,7 +123,7 @@ When the agent returns with questions under `## Open questions`, ask them with A
 
 ### 9. Review
 
-Run the review in the [`rfc-review` skill](../rfc-review/SKILL.md), steps 2 to 6, on the RFC file. Its step 2 asks the user which domain specialists to add: by default none, at most two, each with a specific question, and suggested with a reason when the RFC touches a domain. Its step 5 resumes the same drafting agent from step 8 with SendMessage for the fixes and asks any new open questions.
+Read the [`rfc-review` skill](../rfc-review/SKILL.md), at `${CLAUDE_PLUGIN_ROOT}/skills/rfc-review/SKILL.md`, and follow its steps 2 to 6 on the RFC file, with `$RFC_PATH` set to its path. Skip its step 1, because the RFC is already known and needs no confirmation, and its step 7, because step 10 below reports to the user. Its step 2 asks the user which domain specialists to add: by default none, at most two, each with a specific question, and suggested with a reason when the RFC touches a domain. Its step 5 resumes the same drafting agent from step 8 with SendMessage for the fixes and asks any new open questions.
 
 ### 10. Present to human
 

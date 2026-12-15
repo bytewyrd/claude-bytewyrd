@@ -72,7 +72,7 @@ A comment that needs a decision the user hasn't made goes under `## Open questio
 
 Before it returns, the agent checks the RFC against the reference's rules:
 1. **Format** — the frontmatter and headings match [File format](../rfc-process/references/rfc-process.md#file-format), including a `### Security` subsection if one of its triggers now applies.
-2. **Writing** — the changed text follows [Writing an RFC](../rfc-process/references/rfc-process.md#writing-an-rfc): plain, time-aware language, claims linked to evidence or marked `[UNVERIFIED]`, and no implementation steps or file lists.
+2. **Writing** — the changed text follows [Writing an RFC](../rfc-process/references/rfc-process.md#writing-an-rfc): plain, time-aware language, claims linked to evidence or marked `[UNVERIFIED]`, and no complete list of the changes to make or the order to make them in, which is left to the plan; code that helps explain the design, such as interface definitions, conceptual code or example output, is allowed.
 3. **Open questions** — the section follows [Open questions](../rfc-process/references/rfc-process.md#open-questions): only unanswered questions, or the single line `None.`.
 4. **Decision log** — every change has its dated, numbered entry, and the text agrees with the log.
 
