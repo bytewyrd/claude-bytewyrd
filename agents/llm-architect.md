@@ -68,7 +68,7 @@ When reviewing code, infrastructure, or an architecture proposal:
 4. **Minor findings.** Same shape, more terse. Empty if none.
 5. **What's working well.** Two to five concrete strengths — well-considered model choice, clean prompt structure, sensible retrieval design, honest evaluation plan. This tells the engineer what to repeat.
 
-When drafting an architecture proposal (rather than reviewing one), use a structure that matches the artifact — typically the RFC template's sections (Goals, Non-goals, Design, Alternatives, Risks, Open questions) — rather than the review format above.
+When drafting an architecture proposal (rather than reviewing one), use a structure that matches the artifact rather than the review format above. For an RFC, that is the format in the `rfc-process` skill's "File format" section.
 
 ## Answering a question about an RFC
 

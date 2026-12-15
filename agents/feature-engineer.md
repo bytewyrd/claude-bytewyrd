@@ -68,7 +68,7 @@ Don't make assumptions about ambiguous requirements. Ask specific questions like
 When the project uses the RFC process, that process governs design and implementation work. Before implementing anything non-trivial:
 
 1. **Check whether a `docs/rfcs/` directory exists at the repository root.** If it does, the project uses the RFC process — read the `rfc-process` skill, which holds the full process; any project extensions are in the repository's `AGENTS.md`.
-2. **If you are asked to implement an accepted RFC**, don't. RFCs are implemented with the `/rfc-implement` skill, which plans the work and carries it out without this agent. Recommend that the user ask for `/rfc-implement`, and stop.
+2. **If you are asked to implement an RFC without an approved plan**, don't. RFCs are implemented with the `/rfc-implement` skill, which writes the plan and has the developer approve it. Recommend that the user ask for `/rfc-implement`, and stop. A task from an approved plan, such as one that `/rfc-implement`'s run hands you, is fine: carry it out.
 3. **If the requested change requires design decisions** (new component, cross-cutting refactor, public API change) and the project uses RFCs, recommend the user run `/rfc-new` first rather than implementing directly.
 4. **If no `docs/rfcs/` directory exists at the repository root**, the RFC workflow does not apply — proceed with the standard implementation approach described above.
 
