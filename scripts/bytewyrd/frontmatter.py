@@ -1,5 +1,5 @@
-"""load_frontmatter(), the only code that parses YAML: an RFC's six
-rfc-frontmatter fields, read through FrontmatterLoader, a SafeLoader that
+"""load_frontmatter() and load_rfc(), the only code that parses YAML: an RFC's
+six rfc-frontmatter fields and its implemented_by list, read through FrontmatterLoader, a SafeLoader that
 refuses aliases, from a block of at most 64 KiB.
 
 This is the only module that imports yaml, so the commands that parse no
@@ -10,8 +10,10 @@ Contract: docs/rfcs/2026-11-09-scaffold-and-drift.md, Appendix B2
 ("Frontmatter parsing").
 """
 
+import io
 import os
 import stat as stat_module
+from typing import BinaryIO, NamedTuple
 
 import yaml
 
@@ -77,9 +79,30 @@ class FrontmatterLoader(yaml.SafeLoader):
             ) from e
 
 
+def _read_block(name: str, f: BinaryIO) -> bytes:
+    """The bytes between F's first line, which must be "---", and the next
+    "---" line. NAME is only used in messages."""
+    if f.readline(len(_DELIMITER)) not in (_DELIMITER, _DELIMITER[:-1]):
+        raise cli.BwError("%s does not begin with a YAML frontmatter delimiter" % name)
+    lines: list[bytes]
+    lines, size = [], 0
+    while True:
+        # A line longer than the limit comes back in pieces, and the
+        # first piece already takes the block over it.
+        line = f.readline(MAX_FRONTMATTER + 1)
+        if not line:
+            raise cli.BwError("%s has no closing frontmatter delimiter" % name)
+        if line in (_DELIMITER, _DELIMITER[:-1]):
+            return b"".join(lines)
+        size += len(line)
+        if size > MAX_FRONTMATTER:
+            raise cli.BwError("%s: frontmatter is over 64 KiB" % name)
+        lines.append(line)
+
+
 def _frontmatter_block(name: str) -> bytes:
-    """The bytes between NAME's first line, which must be "---", and the next
-    "---" line. Raises BwError as load_frontmatter() describes."""
+    """The frontmatter block of the file NAME. Raises BwError as
+    load_frontmatter() describes."""
     try:
         st = os.stat(name)
     except OSError as e:
@@ -95,22 +118,7 @@ def _frontmatter_block(name: str) -> bytes:
         with os.fdopen(fd, "rb") as f:
             if not stat_module.S_ISREG(os.fstat(f.fileno()).st_mode):
                 raise cli.BwError("file not found: %s" % name)
-            if f.readline(len(_DELIMITER)) not in (_DELIMITER, _DELIMITER[:-1]):
-                raise cli.BwError("%s does not begin with a YAML frontmatter delimiter" % name)
-            lines: list[bytes]
-            lines, size = [], 0
-            while True:
-                # A line longer than the limit comes back in pieces, and the
-                # first piece already takes the block over it.
-                line = f.readline(MAX_FRONTMATTER + 1)
-                if not line:
-                    raise cli.BwError("%s has no closing frontmatter delimiter" % name)
-                if line in (_DELIMITER, _DELIMITER[:-1]):
-                    return b"".join(lines)
-                size += len(line)
-                if size > MAX_FRONTMATTER:
-                    raise cli.BwError("%s: frontmatter is over 64 KiB" % name)
-                lines.append(line)
+            return _read_block(name, f)
     except OSError as e:
         raise cli.BwError("cannot read %s: %s" % (name, e.strerror or e)) from e
 
@@ -124,29 +132,8 @@ def _not_a_string(value: object) -> str:
     return "a tagged %s" % type(value).__name__  # !!int 12, !!timestamp 2026-11-09, ...
 
 
-def load_frontmatter(path: str | os.PathLike[str]) -> dict[str, str]:
-    """The six rfc-frontmatter fields of the file at PATH, as a dict of
-    strings in FRONTMATTER_FIELDS order. This is the only code that parses
-    YAML.
-
-    The frontmatter is the lines between line 1, which must be "---", and the
-    next "---" line, at most 64 KiB, parsed with FrontmatterLoader. A plain
-    value stays as written, a quoted one is unquoted and unescaped, and a
-    trailing comment is dropped; a missing field, ~, null and an empty value
-    give "". Other keys may hold anything the loader accepts.
-
-    Raises BwError, with a one-line message that names PATH, when PATH is not
-    a regular file or can't be read, when it has no such block, or when the
-    block is over 64 KiB, not UTF-8, not valid YAML (which includes a value
-    that its explicit tag can't hold, such as !!int abc), uses an alias,
-    nests too deeply or is not a mapping, or gives one of the six fields a
-    list, a mapping or an explicitly tagged non-string value.
-
-    Contract: docs/rfcs/2026-11-09-scaffold-and-drift.md, B2 "Frontmatter
-    parsing".
-    """
-    name = os.fspath(path)
-    block = _frontmatter_block(name)
+def _mapping(name: str, block: bytes) -> dict[object, object]:
+    """BLOCK parsed as a YAML mapping. Raises BwError, naming NAME."""
     try:
         text = block.decode("utf-8")
     except UnicodeDecodeError as e:
@@ -168,6 +155,18 @@ def load_frontmatter(path: str | os.PathLike[str]) -> dict[str, str]:
         data = {}
     if not isinstance(data, dict):
         raise cli.BwError("%s: frontmatter is not a mapping of key: value pairs" % name)
+    return data
+
+
+class RfcFrontmatter(NamedTuple):
+    """An RFC's six fields and its implemented_by list."""
+
+    fields: dict[str, str]
+    implemented_by: list[str]
+
+
+def _read_rfc(name: str, block: bytes) -> RfcFrontmatter:
+    data = _mapping(name, block)
     fields: dict[str, str] = {}
     for key in FRONTMATTER_FIELDS:
         value = data.get(key)
@@ -178,4 +177,53 @@ def load_frontmatter(path: str | os.PathLike[str]) -> dict[str, str]:
         elif value in _NULLS:
             value = ""
         fields[key] = value
-    return fields
+    implemented_by = _implemented_by(name, data.get("implemented_by"))
+    return RfcFrontmatter(fields, implemented_by)
+
+
+def _implemented_by(name: str, value: object) -> list[str]:
+    """The implemented_by value as a list of non-empty strings; None, "", ~
+    and null give []. Raises BwError, naming NAME, for anything else."""
+    if value is None or value in ("", *_NULLS):
+        return []
+    if isinstance(value, list) and all(isinstance(v, str) and v for v in value):
+        return list(value)
+    raise cli.BwError("%s: implemented_by is not a list of strings" % name)
+
+
+def parse_rfc(name: str, data: bytes) -> RfcFrontmatter:
+    """The fields and implemented_by list of an RFC whose bytes are DATA, as
+    load_rfc() reads them from a file. NAME is only used in messages."""
+    return _read_rfc(name, _read_block(name, io.BytesIO(data)))
+
+
+def load_rfc(path: str | os.PathLike[str]) -> RfcFrontmatter:
+    """The six rfc-frontmatter fields of the file at PATH, as load_frontmatter()
+    reads them, and its implemented_by list: [] when the key is missing, ~,
+    null or empty, else a list of non-empty strings. Any other value is a
+    BwError that names PATH. This is the only code that parses YAML.
+
+    The frontmatter is the lines between line 1, which must be "---", and the
+    next "---" line, at most 64 KiB, parsed with FrontmatterLoader. A plain
+    value stays as written, a quoted one is unquoted and unescaped, and a
+    trailing comment is dropped; a missing field, ~, null and an empty value
+    give "". Other keys may hold anything the loader accepts.
+
+    Raises BwError, with a one-line message that names PATH, when PATH is not
+    a regular file or can't be read, when it has no such block, or when the
+    block is over 64 KiB, not UTF-8, not valid YAML (which includes a value
+    that its explicit tag can't hold, such as !!int abc), uses an alias,
+    nests too deeply or is not a mapping, or gives one of the six fields a
+    list, a mapping or an explicitly tagged non-string value.
+
+    Contract: docs/rfcs/2026-11-09-scaffold-and-drift.md, B2 "Frontmatter
+    parsing".
+    """
+    name = os.fspath(path)
+    return _read_rfc(name, _frontmatter_block(name))
+
+
+def load_frontmatter(path: str | os.PathLike[str]) -> dict[str, str]:
+    """The six rfc-frontmatter fields of the file at PATH, as load_rfc()
+    reads them (see there), as a dict of strings in FRONTMATTER_FIELDS order."""
+    return load_rfc(path).fields

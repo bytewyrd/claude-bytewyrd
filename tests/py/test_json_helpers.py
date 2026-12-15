@@ -335,13 +335,13 @@ def test_feedback_list_names_a_path_that_isn_t_utf_8_with_u_fffd():
 # --- rfc-frontmatter ---------------------------------------------------------
 
 
-def test_frontmatter_prints_the_six_fields_as_jq_did(call):
+def test_frontmatter_prints_the_six_fields_and_implemented_by_as_jq_did(call):
     Path("x.md").write_text(
         '---\nrfc: "a"\ntitle: "T \\"q\\""\nauthor: A\nstatus: Draft\ncreated: 2026-01-01\ndrop_reason: ~\n---\n'
     )
     want = (
         b'{\n  "rfc": "a",\n  "title": "T \\"q\\"",\n  "author": "A",\n  "status": "Draft",\n'
-        b'  "created": "2026-01-01",\n  "drop_reason": ""\n}\n'
+        b'  "created": "2026-01-01",\n  "drop_reason": "",\n  "implemented_by": []\n}\n'
     )
     assert call(rfc_frontmatter, "x.md") == (0, want, b"")
 

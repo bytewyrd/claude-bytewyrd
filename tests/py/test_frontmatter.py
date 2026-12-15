@@ -331,9 +331,43 @@ def test_these_cases_ran_the_vendored_pyyaml():
     assert Path(sys.modules["yaml"].__file__).parent == VENDOR / "yaml"
 
 
+# --- implemented_by ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("line", "want"),
+    [
+        ("", []),
+        ("implemented_by: ~\n", []),
+        ("implemented_by:\n", []),
+        ('implemented_by: ""\n', []),
+        ("implemented_by: []\n", []),
+        ('implemented_by: ["https://x/pull/1", "https://x/pull/2"]\n', ["https://x/pull/1", "https://x/pull/2"]),
+        ("implemented_by:\n  - https://x/pull/1\n  - https://x/pull/2\n", ["https://x/pull/1", "https://x/pull/2"]),
+    ],
+)
+def test_load_rfc_reads_implemented_by(line, want):
+    write("x.md", "---\nrfc: a\n%s---\n" % line)
+    assert frontmatter.load_rfc("x.md").implemented_by == want
+
+
+@pytest.mark.parametrize("line", ["implemented_by: x\n", "implemented_by: [1, {a: b}]\n"])
+def test_load_rfc_refuses_a_bad_implemented_by(line):
+    write("x.md", "---\nrfc: a\n%s---\n" % line)
+    with pytest.raises(cli.BwError) as e:
+        frontmatter.load_rfc("x.md")
+    assert str(e.value) == "x.md: implemented_by is not a list of strings"
+
+
+def test_parse_rfc_matches_load_rfc():
+    data = b"---\nrfc: a\ntitle: T\nimplemented_by: [u]\n---\nbody\n"
+    write("x.md", data.decode())
+    assert frontmatter.parse_rfc("x.md", data) == frontmatter.load_rfc("x.md")
+
+
 # --- the RFCs in this repository --------------------------------------------------
 
-RFCS = sorted((REPO / "docs" / "rfcs").glob("*.md"))
+RFCS = sorted(p for p in (REPO / "docs" / "rfcs").glob("*.md") if not p.name.endswith(".plan.md"))
 
 
 def test_docs_rfcs_holds_the_rfcs():
@@ -342,10 +376,15 @@ def test_docs_rfcs_holds_the_rfcs():
 
 @pytest.mark.parametrize("rfc", RFCS, ids=lambda p: p.name)
 def test_each_rfc_parses_and_rfc_frontmatter_prints_what_load_frontmatter_reads(rfc):
-    fields = frontmatter.load_frontmatter(rfc)
+    fields, implemented_by = frontmatter.load_rfc(rfc)
     assert list(fields) == list(FIELDS)
+    assert frontmatter.load_frontmatter(rfc) == fields
     proc = subprocess.run(
         [sys.executable, "-I", "-S", "-B", str(MAIN), "rfc-frontmatter", str(rfc)],
         capture_output=True,
     )
-    assert (proc.returncode, proc.stdout, proc.stderr) == (0, jsonout.jq_dumps(fields).encode("utf-8"), b"")
+    assert (proc.returncode, proc.stdout, proc.stderr) == (
+        0,
+        jsonout.jq_dumps({**fields, "implemented_by": implemented_by}).encode("utf-8"),
+        b"",
+    )
